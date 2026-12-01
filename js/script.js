@@ -734,24 +734,17 @@ function resetCardProgress(card) {
 }
 
 function updateChosenStatValue(chosenStat, oldValue, newValue) {
-    const chosenStatElement = getElement(chosenStat);
+    if (oldValue === newValue) return;
 
-    if (oldValue != newValue) {
-        chosenStatElement.querySelector('.stat-value').innerText = `${oldValue} => ${newValue}`;
-    }
-
-    applyStatAnimation(chosenStat, oldValue, newValue);
-}
-
-function applyStatAnimation(chosenStat, oldStatValue, newStatValue) {
-    const chosenStatElement = getElement(chosenStat);
-
-    if (oldStatValue < newStatValue) {
-        chosenStatElement.classList.add('stat-increased');
-    } else if (oldStatValue > newStatValue) {
-        chosenStatElement.classList.add('stat-reduced');
-    }
-
+    const button = getElement(chosenStat);
+    const direction = newValue > oldValue ? 'increased' : 'reduced';
+    const original = document.createElement('del');
+    const adjusted = document.createElement('strong');
+    original.textContent = oldValue;
+    adjusted.textContent = `${newValue > oldValue ? '↑' : '↓'}${newValue}`;
+    button.dataset.adjustment = direction;
+    button.setAttribute('aria-label', `${button.firstElementChild.textContent} ${direction} from ${oldValue} to ${newValue}`);
+    button.querySelector('.stat-value').replaceChildren(original, adjusted);
 }
 
 function applyCardsAnimations() {

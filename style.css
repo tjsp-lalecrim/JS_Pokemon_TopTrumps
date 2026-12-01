@@ -466,8 +466,41 @@ img {
     box-shadow: inset 3px 0 #795923;
 }
 
-.stat-options button.stat-increased .stat-value { color: #14522d; }
-.stat-options button.stat-reduced .stat-value { color: #872b28; }
+.stat-options [data-adjustment="increased"] {
+    --adjustment-ink: #185637;
+    --adjustment-fill: #dff4e4;
+}
+
+.stat-options [data-adjustment="reduced"] {
+    --adjustment-ink: #822d27;
+    --adjustment-fill: #ffe5da;
+}
+
+.stat-options button[data-adjustment] {
+    background: var(--adjustment-fill);
+    border-color: var(--adjustment-ink);
+    box-shadow: inset 3px 0 var(--adjustment-ink);
+}
+
+.stat-options [data-adjustment] .stat-value {
+    display: flex;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0 0.25rem;
+    color: var(--adjustment-ink);
+}
+
+.stat-value del {
+    color: #505650;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.stat-value strong {
+    white-space: nowrap;
+}
 
 .result-row .col-center {
     flex: 0 1 32rem;
