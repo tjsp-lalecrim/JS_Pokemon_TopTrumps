@@ -786,11 +786,11 @@ function handleGameOver() {
 
 // Display Handling
 function hideElements(...selectors) {
-    selectors.forEach(selector => getQuerySelector(selector).style.display = 'none');
+    selectors.forEach(selector => { getQuerySelector(selector).hidden = true; });
 }
 
 function showElement(selector) {
-    getElement(selector).style.display = 'flex';
+    getElement(selector).hidden = false;
 }
 
 function selectPack(pack, useEvolutionMode = false) {
