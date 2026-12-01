@@ -392,6 +392,8 @@ function updateDecksLength() {
 function updateImgs() {
     const yourCardElement = getElement('your-current-card');
     const opponentCardElement = getElement('opponent-current-card');
+    yourCardElement.dataset.type = yourCard.type;
+    opponentCardElement.dataset.type = opponentCard.type;
 
     if (yourTurn) {
         yourCardElement.classList.remove('card-hidden');
@@ -697,6 +699,7 @@ function refreshDisplayedCard(card, isYourCard) {
     const optionsElement = isYourCard ? elements.yourOptions : elements.opponentOptions;
     const idPrefix = isYourCard ? '' : 'opp-';
 
+    getElement(isYourCard ? 'your-current-card' : 'opponent-current-card').dataset.type = card.type;
     nameElement.innerText = card.name;
     typeElement.src = `img/types/${card.type}.png`.toLowerCase();
     typeElement.alt = `${card.type} Type`;

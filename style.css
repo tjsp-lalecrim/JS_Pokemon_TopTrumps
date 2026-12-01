@@ -328,83 +328,89 @@ img {
 }
 
 .card {
+    --type-ink: #506276;
     position: relative;
-    width: clamp(200px, 36vw, 240px);
+    width: clamp(210px, 36vw, 250px);
     aspect-ratio: 5 / 7;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 0.25rem;
-    border-radius: 24px;
-    background: linear-gradient(185deg, var(--trump-navy) 0%, rgba(6, 54, 90, 0.9) 60%, rgba(14, 23, 42, 0.96) 100%);
-    border: 3px solid var(--trump-gold);
-    box-shadow: 0 24px 40px rgba(8, 15, 35, 0.55);
+    align-items: stretch;
+    gap: 4px;
+    padding: 6px;
+    border: 2px solid #bba97f;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #fff8e3, #efe4c8 65%, #f9f3df);
+    box-shadow: inset 0 0 0 1px #fff9e8, 0 6px 0 -3px #80765e, 0 14px 24px #07112080;
     overflow: hidden;
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
     transform-style: preserve-3d;
 }
 
-.card:hover {
-    transform: translateY(-6px);
-    box-shadow: 0 30px 60px rgba(12, 74, 110, 0.45);
-}
-
-.card::before {
-    content: "";
-    position: absolute;
-    inset: 10px;
-    pointer-events: none;
-}
-
-.card::after {
-    content: "";
-    position: absolute;
-    top: -70px;
-    right: -50px;
-    background: radial-gradient(circle at center, rgba(250, 204, 21, 0.45), transparent 65%);
-    z-index: 0;
-}
-
-.card > * {
-    position: relative;
-    z-index: 1;
-}
-
-.card img {
-    width: 100%;
-    object-fit: contain;
-    background: radial-gradient(circle at center, rgba(56, 189, 248, 0.22), rgba(15, 23, 42, 0.75) 80%);
-    border: 1px solid rgba(248, 250, 252, 0.25);
-    box-shadow: 0 16px 28px rgba(15, 23, 42, 0.6);
-}
+.card[data-type="Fire"]     { --type-ink: #9a3524; }
+.card[data-type="Water"]    { --type-ink: #215d82; }
+.card[data-type="Grass"]    { --type-ink: #376741; }
+.card[data-type="Electric"] { --type-ink: #805510; }
+.card[data-type="Ice"]      { --type-ink: #24676f; }
+.card[data-type="Fighting"] { --type-ink: #833627; }
+.card[data-type="Poison"]   { --type-ink: #724582; }
+.card[data-type="Ground"]   { --type-ink: #785630; }
+.card[data-type="Flying"]   { --type-ink: #495d92; }
+.card[data-type="Psychic"]  { --type-ink: #8b3961; }
+.card[data-type="Bug"]      { --type-ink: #586828; }
+.card[data-type="Rock"]     { --type-ink: #6d6143; }
+.card[data-type="Ghost"]    { --type-ink: #53477f; }
+.card[data-type="Dragon"]   { --type-ink: #4d478f; }
+.card[data-type="Dark"]     { --type-ink: #413b4a; }
+.card[data-type="Steel"]    { --type-ink: #485e67; }
+.card[data-type="Fairy"]    { --type-ink: #864768; }
 
 .card > img {
+    width: 100%;
     flex: 1 1 auto;
     min-height: 0;
+    object-fit: contain;
+    image-rendering: pixelated;
+    border: 2px solid var(--type-ink);
+    border-radius: 4px;
+    background: #101923;
 }
 
 .card.card-hidden {
-    background: #312e81;
+    border-color: #aba78e;
+    background: repeating-linear-gradient(135deg, transparent 0 5px, #c5d8e209 5px 7px),
+                radial-gradient(ellipse, #314760, #18273d 72%);
+}
+
+.card.card-hidden::before,
+.card.card-hidden::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+}
+
+.card.card-hidden::before {
+    inset: 6px;
+    border: 3px double #c7b99b;
+    border-radius: 11px;
+}
+
+.card.card-hidden::after {
+    top: 50%;
+    left: 50%;
+    width: 37%;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%) rotate(-18deg);
+    border: 3px solid #102033;
+    border-radius: 50%;
+    background: radial-gradient(circle, #f7eed6 0 12%, #142338 13% 20%, transparent 21%),
+                linear-gradient(#bd5143 46%, #142338 46% 54%, #e3dac4 54%);
+    box-shadow: 0 0 0 1px #dfceaa, 0 0 0 7px #203247, 0 0 0 8px #ad9f85;
 }
 
 .card.card-hidden .pokemon-label,
 .card.card-hidden .stat-options,
-.card.card-hidden .evolution-banner {
-    visibility: hidden;
-}
-
+.card.card-hidden .evolution-banner,
 .card.card-hidden > img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border: 0;
-    border-radius: 20px;
-    object-fit: cover;
-    object-position: center;
-    background: #312e81;
-    box-shadow: none;
-    image-rendering: pixelated;
+    visibility: hidden;
 }
 
 .card.card-flipping {
@@ -412,129 +418,85 @@ img {
     pointer-events: none;
 }
 
-.card.card-flipping:hover {
-    transform: none;
-}
-
 .pokemon-label {
-    flex: 0 0 auto;
-    width: 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: clamp(0.4rem, 1.5vw, 0.7rem);
-    padding: 0.25rem;
-    border-radius: 16px 16px 0 0;
-    border: 2px solid rgba(255, 255, 255, 0.35);
-    background: linear-gradient(135deg, var(--trump-gold), var(--trump-orange));
-    color: #1f2937;
+    gap: 0.35rem;
+    padding: 0.28rem 0.42rem;
+    border-radius: 10px 10px 3px 3px;
+    background: var(--type-ink);
+    color: #fffaf0;
+    font-size: clamp(0.9rem, 2.3vw, 1.15rem);
     font-weight: 800;
-    font-size: .75rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
-    box-shadow: 0 12px 24px rgba(249, 115, 22, 0.35);
-}
-
-.pokemon-label span:first-child {
-    flex: 1;
+    line-height: 1.15;
 }
 
 .pokemon-label img {
-    flex: none ;
-    width: 32px;
-    object-fit: contain;
-    filter: drop-shadow(0 8px 12px rgba(8, 15, 35, 0.45));
+    width: 28px;
+    flex: none;
+    border: 1px solid #ffffff6b;
+    border-radius: 4px;
+    image-rendering: pixelated;
 }
 
 .stat-options {
-    width: 100%;
-    flex: 0 0 auto;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.1rem;
+    gap: 3px;
 }
 
 .stat-options button {
-    width: 100%;
     min-width: 0;
+    min-height: 44px;
+    padding: 0.18rem;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.1rem;
-    padding: 0.2rem 0.35rem;
-    min-height: 44px;
-    border-radius: 16px;
-    border: 1px solid rgba(250, 204, 21, 0.25);
-    background: rgba(15, 23, 42, 0.78);
-    color: var(--text-primary);
-    font-weight: 700;
-    font-size: 0.75rem;
-    letter-spacing: 0.04em;
+    border: 1px solid #bcb396;
+    border-radius: 5px;
+    background: #fffbef;
+    color: #202b34;
+    font: inherit;
     cursor: pointer;
-    transition: var(--transition);
-    box-shadow: 0 10px 18px rgba(8, 15, 35, 0.45);
 }
 
 .stat-options button:disabled {
     cursor: default;
 }
 
+.stat-options button:enabled:hover,
 .stat-options button:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--type-ink);
     outline-offset: -2px;
-}
-
-.stat-options button:enabled:hover {
-    transform: translateY(-2px);
-    border-color: rgba(250, 204, 21, 0.65);
-    background: rgba(250, 204, 21, 0.12);
-}
-
-.stat-options button span {
-    pointer-events: none;
+    background: white;
 }
 
 .stat-options button span:first-child {
-    text-transform: uppercase;
+    color: #4d554f;
     font-size: 0.75rem;
-    line-height: 1.05;
-    letter-spacing: 0.08em;
+    font-weight: 600;
+    line-height: 1.12;
     overflow-wrap: anywhere;
-    color: rgba(248, 250, 252, 0.75);
 }
 
 .stat-options button .stat-value {
-    font-size: clamp(0.9rem, 2vw, 1.05rem);
+    font-size: clamp(1rem, 2.2vw, 1.2rem);
     font-weight: 800;
-    color: var(--text-primary);
-}
-
-.stat-options button.active span:first-child {
-    color: rgba(24, 24, 27, 0.8);
-}
-
-.stat-options button.active .stat-value {
-    color: #1f2937;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
 }
 
 .stat-options button.active {
-    background: linear-gradient(135deg, rgba(250, 204, 21, 0.65), rgba(249, 115, 22, 0.65));
-    border-color: rgba(250, 204, 21, 0.85);
-    color: #1f2937;
-    box-shadow: 0 16px 32px rgba(249, 115, 22, 0.35);
+    border-color: #795923;
+    background: #ffda86;
+    box-shadow: inset 3px 0 #795923;
 }
 
-.stat-options button.stat-increased span:first-child,
-.stat-options button.stat-increased .stat-value {
-    color: var(--success);
-}
-
-.stat-options button.stat-reduced span:first-child,
-.stat-options button.stat-reduced .stat-value {
-    color: var(--danger);
-}
+.stat-options button.stat-increased .stat-value { color: #14522d; }
+.stat-options button.stat-reduced .stat-value { color: #872b28; }
 
 .log {
     width: 100%;
@@ -1004,7 +966,7 @@ img {
         opacity: 1;
     }
     100% {
-        opacity: 0.25;
+        opacity: 0.83;
     }
 }
 
@@ -1082,10 +1044,6 @@ img {
     .card > img {
         height: 100%;
         grid-row: 2;
-    }
-
-    .card.card-hidden > img {
-        grid-area: auto;
     }
 
     .stat-options {
