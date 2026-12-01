@@ -316,11 +316,15 @@ function hideContinueButton() {
     elements.continueButton.hidden = true;
 }
 
+function prefersReducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 function showContinueButton() {
     elements.continueButton.hidden = false;
     updateTurnMessage(yourDeck.length && opponentDeck.length ? 'roundComplete' : 'gameComplete');
     elements.continueButton.scrollIntoView({
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
         block: 'nearest'
     });
 }
@@ -493,8 +497,7 @@ function disableYourButtons() {
 function revealCard(onRevealed) {
     updateTurnMessage('resolving');
     const hiddenCardElement = getElement(yourTurn ? 'opponent-current-card' : 'your-current-card');
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const halfFlipDuration = reduceMotion ? 0 : 300;
+    const halfFlipDuration = prefersReducedMotion() ? 0 : 300;
 
     hiddenCardElement.classList.add('card-flipping');
 
@@ -601,14 +604,14 @@ function updateCompareStatsLog() {
 }
 
 function addCurrentCardsToWinner() {
-    let evolutionHappened = false;
+    let evolutionAnimating = false;
 
     if (yourValueWithMultiplier > opponentValueWithMultiplier) {
-        evolutionHappened = processEvolutionResult(yourCard, opponentCard);
+        evolutionAnimating = processEvolutionResult(yourCard, opponentCard);
         yourDeck.unshift(yourCard, opponentCard);
         yourTurn = true;
     } else if (yourValueWithMultiplier < opponentValueWithMultiplier) {
-        evolutionHappened = processEvolutionResult(opponentCard, yourCard);
+        evolutionAnimating = processEvolutionResult(opponentCard, yourCard);
         opponentDeck.unshift(yourCard, opponentCard);
         yourTurn = false;
     } else {
@@ -623,7 +626,7 @@ function addCurrentCardsToWinner() {
         clearSavedGame();
     }
 
-    if (evolutionHappened) {
+    if (evolutionAnimating) {
         setTimeout(showContinueButton, 2200);
     } else {
         showContinueButton();
@@ -654,6 +657,10 @@ function processEvolutionResult(winner, loser) {
     winner.xp = 0;
     winner.hasEvolved = true;
     addLog(`${previousName} evolved into ${winner.name}!`);
+    if (prefersReducedMotion()) {
+        refreshDisplayedCard(winner, winner === yourCard);
+        return false;
+    }
     playEvolutionAnimation(winner, previousName);
     return true;
 }
