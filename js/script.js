@@ -439,6 +439,7 @@ function updateStatsButtons() {
 function createStatButton(stat, id, card, showStatValue, isClickable) {
     const statButton = document.createElement('button');
     statButton.id = id;
+    statButton.disabled = !isClickable;
 
     const statDescription = document.createElement('span');
     statDescription.innerText = stat.replace(/([a-z])([A-Z])/g, '$1 $2');
