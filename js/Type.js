@@ -60,24 +60,24 @@ function writeTypeChartTable(typeChart) {
     const table = document.getElementById('type-chart');
     const types = Object.keys(typeChart);
     
-    let html = '<tr><th></th>'; // Header row
+    let html = '<thead><tr><th scope="col">Attacker</th>';
     
     // Create header row
-    types.forEach(type => {
-        html += `<th>${type}</th>`;
+    types.forEach(defender => {
+        html += `<th scope="col">${defender}</th>`;
     });
-    html += '</tr>';
+    html += '</tr></thead><tbody>';
     
     // Create data rows
-    types.forEach(type1 => {
-        html += `<tr><td>${type1}</td>`;
-        types.forEach(type2 => {
-            html += `<td>${typeChart[type1][type2]}</td>`;
+    types.forEach(attacker => {
+        html += `<tr><th scope="row">${attacker}</th>`;
+        types.forEach(defender => {
+            html += `<td>${typeChart[attacker][defender]}</td>`;
         });
         html += '</tr>';
     });
     
-    table.innerHTML = html;
+    table.innerHTML = html + '</tbody>';
 }
 
 writeTypeChartTable(typeChart);
