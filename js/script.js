@@ -266,13 +266,13 @@ function popCards() {
         return handleGameOver();
     }
 
+    updateDecksLength();
     yourCard = yourDeck.pop();
     opponentCard = opponentDeck.pop();
     roundResolving = false;
 
     hideContinueButton();
     resetLog();
-    updateDecksLength();
     resetCardsAnimations();
     updateImgs();
     updateNameAndType();
@@ -374,8 +374,8 @@ function resetLog() {
 }
 
 function updateDecksLength() {
-    elements.yourCards.innerText = yourDeck.length + 1;
-    elements.opponentCards.innerText = opponentDeck.length + 1;
+    elements.yourCards.innerText = yourDeck.length;
+    elements.opponentCards.innerText = opponentDeck.length;
 }
 
 function updateImgs() {
@@ -612,6 +612,7 @@ function addCurrentCardsToWinner() {
         opponentDeck.unshift(opponentCard);
     }
 
+    updateDecksLength();
     if (yourDeck.length && opponentDeck.length) {
         saveGame();
     } else {
