@@ -709,6 +709,11 @@ function resetCardProgress(card) {
     card.hasEvolved = false;
 
     if (hadProgress) {
+        if (previousName !== card.name) {
+            refreshDisplayedCard(card, card === yourCard);
+        } else {
+            updateXpDisplay();
+        }
         const message = previousName === card.name
             ? `${card.name} lost its XP.`
             : `${previousName} returned to ${card.name}.`;
