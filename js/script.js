@@ -354,7 +354,7 @@ function resetCardsAnimations() {
 
 function addLog(message, result = '') {
     const logElement = document.createElement('span');
-    logElement.classList.add('log');
+    logElement.classList.add('round-message');
     if (result) {
         logElement.classList.add('round-result', `round-result-${result}`);
     }
@@ -574,38 +574,35 @@ function compareStats() {
 }
 
 function updateCompareStatsLog() {
+    if (yourValueWithMultiplier > opponentValueWithMultiplier) {
+        addLog('You won the round', 'win');
+    } else if (yourValueWithMultiplier < opponentValueWithMultiplier) {
+        addLog('Opponent won the round', 'loss');
+    } else {
+        addLog('Round tied', 'draw');
+    }
+
+    const comparison = addLog('', 'comparison');
+    function addScore(owner, stat, value) {
+        const side = document.createElement('span');
+        const label = document.createElement('span');
+        const score = document.createElement('strong');
+        label.textContent = owner;
+        score.textContent = value;
+        side.append(label, score, stat.replace(/([a-z])([A-Z])/g, '$1 $2'));
+        comparison.append(side);
+    }
+    addScore('You', yourStat, yourValueWithMultiplier);
+    addScore('Opponent', opponentStat, opponentValueWithMultiplier);
+
     // compare types
     const yourAttackIsCompared = ['Attack', 'SpecialAttack'].includes(yourStat);
     const attackCard = yourAttackIsCompared ? yourCard : opponentCard;
     const defenseCard = yourAttackIsCompared ? opponentCard : yourCard;
     const attackStat = yourAttackIsCompared ? yourStat : opponentStat;
-    const defenseStat = yourAttackIsCompared ? opponentStat : yourStat;
-    const attackValue = yourAttackIsCompared ? yourValue : opponentValue;
-    const attackValueWithMultiplier = yourAttackIsCompared
-        ? yourValueWithMultiplier
-        : opponentValueWithMultiplier;
-
-    if (['Attack', 'SpecialAttack'].includes(attackStat)) {
-        if (attackValueWithMultiplier === 0) {
-            addLog(`${attackCard.type} ${attackStat} is cancelled against ${defenseCard.type} ${defenseStat}`);
-        } else if (attackValueWithMultiplier < attackValue) {
-            addLog(`${attackCard.type} ${attackStat} is reduced against ${defenseCard.type} ${defenseStat}`);
-        } else if (attackValueWithMultiplier > attackValue) {
-            addLog(`${attackCard.type} ${attackStat} is increased against ${defenseCard.type} ${defenseStat}`);
-        }
-    }
-
-    // compare stats
-    addLog(`${yourStat} VS. ${opponentStat}`, 'comparison-label');
-    addLog(`${yourValueWithMultiplier} VS. ${opponentValueWithMultiplier}`, 'comparison-values');
-
-    // result
-    if (yourValueWithMultiplier > opponentValueWithMultiplier) {
-        addLog(`You win!`, 'win');
-    } else if (yourValueWithMultiplier < opponentValueWithMultiplier) {
-        addLog(`You lose!`, 'loss');
-    } else {
-        addLog(`Draw!`, 'draw');
+    if (typeMultiplier !== 1) {
+        const statLabel = attackStat.replace(/([a-z])([A-Z])/g, '$1 $2');
+        addLog(`${attackCard.type} vs. ${defenseCard.type} · ${statLabel} ×${typeMultiplier}`);
     }
 }
 
@@ -784,7 +781,9 @@ function handleGameOver() {
     showElement('menu');
     const resultMessage = getElement('result-message');
 
-    resultMessage.innerText = yourDeck.length === 0 ? 'You lose!' : 'You win!';
+    const won = yourDeck.length > 0;
+    resultMessage.dataset.outcome = won ? 'win' : 'loss';
+    resultMessage.innerText = won ? 'You won the game!' : 'Opponent won the game';
 }
 
 // Display Handling
