@@ -42,6 +42,7 @@ function dismissOrientationPrompt() {
 }
 
 async function requestLandscapeMode() {
+    elements.enterLandscapeButton.disabled = true;
     elements.orientationStatus.innerText = '';
 
     try {
@@ -51,11 +52,14 @@ async function requestLandscapeMode() {
 
         if (screen.orientation && typeof screen.orientation.lock === 'function') {
             await screen.orientation.lock('landscape');
+            dismissOrientationPrompt();
+        } else {
+            elements.orientationStatus.innerText = 'Gire o aparelho manualmente ou selecione “Continuar assim”.';
         }
-    } catch (error) {
-        elements.orientationStatus.innerText = 'Não foi possível alterar a orientação. O jogo continuará normalmente.';
+    } catch {
+        elements.orientationStatus.innerText = 'Não foi possível ativar o modo horizontal. Tente novamente ou selecione “Continuar assim”.';
     } finally {
-        dismissOrientationPrompt();
+        elements.enterLandscapeButton.disabled = false;
     }
 }
 
