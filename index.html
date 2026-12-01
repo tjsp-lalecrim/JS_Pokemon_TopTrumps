@@ -3,12 +3,12 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css?v=stat-comparison-1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <link rel="stylesheet" href="style.css?v=viewport-1">
     <script src="js/PokemonCard.js" defer></script>
-    <script src="js/Type.js?v=type-chart-1" defer></script>
+    <script src="js/Type.js?v=viewport-1" defer></script>
     <script src="js/Stat.js?v=attack-multiplier-1" defer></script>
-    <script src="js/script.js?v=stat-comparison-1" defer></script>
+    <script src="js/script.js?v=viewport-1" defer></script>
     <title>Pokemon Top Trumps</title>
 </head>
 
@@ -26,11 +26,11 @@
 
     <div class="app-shell">
         <header id="header" class="header">
-            <h1>Pokemon Top Trumps</h1>
+            <h1>Pokémon Top Trumps</h1>
         </header>
 
-        <div id="table" class="table">
-            <div class="row ">
+        <div id="table" class="table" hidden>
+            <div class="row turn-row">
                 <span id="turn-message" class="badge" role="status" aria-live="polite"></span>
             </div>
 
@@ -66,63 +66,68 @@
                 </div>
             </div>
 
-            <div class="row">
+            <div class="row result-row">
                 <div class="col col-center">
-                    <div id="game-log" class="log"></div>
+                    <div id="game-log" class="log" role="status" aria-label="Round result" aria-atomic="true"></div>
                     <button id="next-turn" class="primary-action" type="button" hidden>Continue</button>
                 </div>
             </div>
         </div>
 
-        <div id="menu" class="menu">
+        <main id="menu" class="menu">
             <span id="result-message" class="menu-message"></span>
-
-            <div class="menu-heading">
-                <h2>Select a pack to start</h2>
-                <p>Each pack offers a different stage of evolution. Choose wisely!</p>
-            </div>
 
             <button id="resume-game" class="primary-action resume-game" type="button" hidden>
                 Continue saved game
             </button>
 
+            <h2 class="menu-heading">Choose a pack</h2>
             <div class="packs">
-                <div id="first-stage-pack" class="pokemon-pack">
-                    <img src="img/pokemons/Charmander.png" alt="First stage pack">
+                <button type="button" id="first-stage-pack" class="pokemon-pack">
+                    <img src="img/pokemons/Charmander.png" alt="">
                     <span>First Stage Pack</span>
-                </div>
-                <div id="mid-stage-pack" class="pokemon-pack">
-                    <img src="img/pokemons/Charmeleon.png" alt="Mid stage pack">
+                </button>
+                <button type="button" id="mid-stage-pack" class="pokemon-pack">
+                    <img src="img/pokemons/Charmeleon.png" alt="">
                     <span>Mid Stage Pack</span>
-                </div>
-                <div id="last-stage-pack" class="pokemon-pack">
-                    <img src="img/pokemons/Charizard.png" alt="Last stage pack">
+                </button>
+                <button type="button" id="last-stage-pack" class="pokemon-pack">
+                    <img src="img/pokemons/Charizard.png" alt="">
                     <span>Last Stage Pack</span>
-                </div>
-                <div id="evolution-mode" class="pokemon-pack evolution-pack">
-                    <img src="img/pokemons/Ivysaur.png" alt="Evolution mode">
+                </button>
+                <button type="button" id="evolution-mode" class="pokemon-pack evolution-pack">
+                    <img src="img/pokemons/Ivysaur.png" alt="">
                     <span>Evolution Mode</span>
                     <small>Win, gain XP and evolve</small>
-                </div>
+                </button>
             </div>
-            <div class="rules">
-                <h3>How to play</h3>
-                <ol>
-                    <li>Select a stat from your card.</li>
-                    <li>HP and Speed compare directly with your opponent.</li>
-                    <li>Attack and Special Attack battle against the opponent's defensive stats.</li>
-                    <li>Defense and Special Defense confront the opponent's offensive stats.</li>
-                    <li>Type multipliers apply only to Attack and Special Attack.</li>
-                    <li>In Evolution Mode, every two wins evolve a card, including into a third stage. A loss resets its XP and form.</li>
-                </ol>
+            <div class="menu-reference">
+                <details>
+                    <summary>How to play</summary>
+                    <div class="rules">
+                        <p>Collect all your opponent’s cards to win the game.</p>
+                        <ol>
+                            <li>You choose first. Pick a stat from your top card.</li>
+                            <li>HP and Speed compare directly with your opponent.</li>
+                            <li>Attack and Special Attack battle against the opponent's defensive stats.</li>
+                            <li>Defense and Special Defense confront the opponent's offensive stats.</li>
+                            <li>Type multipliers apply only to Attack and Special Attack.</li>
+                            <li>The higher value wins. The winner puts both cards at the bottom of their deck and chooses the next stat.</li>
+                            <li>On a tie, each card goes back to the bottom of its owner's deck. The same player chooses again.</li>
+                            <li>In Evolution Mode, every two wins evolve a card, including into a third stage. A loss resets its XP and form.</li>
+                        </ol>
+                    </div>
+                </details>
+                <details>
+                    <summary id="type-chart-title">Type multipliers</summary>
+                    <div class="type-chart">
+                        <label class="attacker-picker">Attacking type <select id="attacking-type"></select></label>
+                        <p>Multipliers by defending type</p>
+                        <dl id="type-chart"></dl>
+                    </div>
+                </details>
             </div>
-            <div class="type-chart">
-                <p class="type-chart-title">Type Chart - Multipliers</p>
-                <div class="type-chart-scroll" tabindex="0" aria-label="Scrollable Pokemon type multiplier chart">
-                    <table id="type-chart" class="type-chart-table"></table>
-                </div>
-            </div>
-        </div>
+        </main>
     </div>
 </body>
 

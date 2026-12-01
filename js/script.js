@@ -42,6 +42,7 @@ function dismissOrientationPrompt() {
 }
 
 async function requestLandscapeMode() {
+    elements.enterLandscapeButton.disabled = true;
     elements.orientationStatus.innerText = '';
 
     try {
@@ -51,17 +52,19 @@ async function requestLandscapeMode() {
 
         if (screen.orientation && typeof screen.orientation.lock === 'function') {
             await screen.orientation.lock('landscape');
+            dismissOrientationPrompt();
+        } else {
+            elements.orientationStatus.innerText = 'Gire o aparelho manualmente ou selecione “Continuar assim”.';
         }
-    } catch (error) {
-        elements.orientationStatus.innerText = 'Não foi possível alterar a orientação. O jogo continuará normalmente.';
+    } catch {
+        elements.orientationStatus.innerText = 'Não foi possível ativar o modo horizontal. Tente novamente ou selecione “Continuar assim”.';
     } finally {
-        dismissOrientationPrompt();
+        elements.enterLandscapeButton.disabled = false;
     }
 }
 
 // Global variables
 let currentPack = [];
-let deckLength = 0;
 let yourDeck = [];
 let opponentDeck = [];
 let yourCard = null;
@@ -74,6 +77,7 @@ let typeMultiplier = 1;
 let yourValueWithMultiplier = 0;
 let opponentValueWithMultiplier = 0;
 let yourTurn = true;
+let roundResolving = false;
 let evolutionMode = false;
 
 const EVOLUTION_XP = 2;
@@ -126,34 +130,36 @@ function createPlayableCard(card) {
 function serializeCard(card) {
     return {
         name: card.name,
-        type: card.type,
-        hp: card.hp,
-        attack: card.attack,
-        defense: card.defense,
-        specialAttack: card.specialAttack,
-        specialDefense: card.specialDefense,
-        speed: card.speed,
         baseName: card.baseName,
-        xp: card.xp,
-        hasEvolved: card.hasEvolved
+        xp: card.xp
     };
 }
 
 function restoreCard(savedCard) {
-    const card = new PokemonCard(
-        savedCard.name, savedCard.type, savedCard.hp, savedCard.attack,
-        savedCard.defense, savedCard.specialAttack, savedCard.specialDefense,
-        savedCard.speed
-    );
-    card.baseName = savedCard.baseName || savedCard.name;
-    card.xp = Number.isInteger(savedCard.xp) ? savedCard.xp : 0;
-    card.hasEvolved = savedCard.hasEvolved === true;
+    const card = createPlayableCard(cardCatalog.get(savedCard.name));
+    card.baseName = savedCard.baseName;
+    card.xp = savedCard.xp;
+    card.hasEvolved = card.name !== card.baseName;
     return card;
+}
+
+function isValidSavedCard(card, inEvolutionMode) {
+    if (!card || !cardCatalog.has(card.name) || !cardCatalog.has(card.baseName) ||
+        !Number.isInteger(card.xp) || card.xp < 0 || card.xp >= EVOLUTION_XP) return false;
+
+    if (!inEvolutionMode) return card.name === card.baseName && card.xp === 0;
+    if (!evolutionPack.some(base => base.name === card.baseName)) return false;
+    if (card.xp > 0 && !evolutionMap[card.name]) return false;
+
+    for (let form = card.baseName; form; form = evolutionMap[form]) {
+        if (form === card.name) return true;
+    }
+    return false;
 }
 
 function isValidSavedGame(savedGame) {
     const isValidDeck = deck => Array.isArray(deck) && deck.length > 0 &&
-        deck.every(card => card && typeof card.name === 'string' && cardCatalog.has(card.name));
+        deck.every(card => isValidSavedCard(card, savedGame.evolutionMode));
 
     return savedGame?.version === 1 &&
         typeof savedGame.yourTurn === 'boolean' &&
@@ -245,12 +251,17 @@ function resetVariables() {
 
 // Deck Handling
 function mountDecks() {
-    const cards = currentPack.map(createPlayableCard);
-    const shuffledCards = cards.sort(() => Math.random() - 0.5);
+    const shuffledCards = currentPack.map(createPlayableCard);
+    for (let i = shuffledCards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffledCards[i], shuffledCards[j]] = [shuffledCards[j], shuffledCards[i]];
+    }
 
+    const deckLength = Math.floor(shuffledCards.length / 2);
     yourDeck = shuffledCards.slice(0, deckLength);
     opponentDeck = shuffledCards.slice(deckLength, deckLength * 2);
 
+    saveGame();
     popCards();
 }
 
@@ -259,14 +270,13 @@ function popCards() {
         return handleGameOver();
     }
 
-    saveGame();
-
+    updateDecksLength();
     yourCard = yourDeck.pop();
     opponentCard = opponentDeck.pop();
+    roundResolving = false;
 
     hideContinueButton();
     resetLog();
-    updateDecksLength();
     resetCardsAnimations();
     updateImgs();
     updateNameAndType();
@@ -310,19 +320,22 @@ function hideContinueButton() {
     elements.continueButton.hidden = true;
 }
 
+function prefersReducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 function showContinueButton() {
     elements.continueButton.hidden = false;
-    elements.continueButton.scrollIntoView({
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-        block: 'nearest'
-    });
+    updateTurnMessage(yourDeck.length && opponentDeck.length ? 'roundComplete' : 'gameComplete');
 }
 
 function updateTurnMessage(state) {
     const messages = {
         human: 'Your turn — choose a stat',
         opponent: 'Opponent is choosing...',
-        resolving: 'Resolving round...'
+        resolving: 'Resolving round...',
+        roundComplete: 'Round complete — continue to the next round',
+        gameComplete: 'Game complete — continue to the menu'
     };
 
     elements.turnMessage.dataset.state = state;
@@ -337,7 +350,7 @@ function resetCardsAnimations() {
 
 function addLog(message, result = '') {
     const logElement = document.createElement('span');
-    logElement.classList.add('log');
+    logElement.classList.add('round-message');
     if (result) {
         logElement.classList.add('round-result', `round-result-${result}`);
     }
@@ -368,13 +381,15 @@ function resetLog() {
 }
 
 function updateDecksLength() {
-    elements.yourCards.innerText = yourDeck.length + 1;
-    elements.opponentCards.innerText = opponentDeck.length + 1;
+    elements.yourCards.innerText = yourDeck.length;
+    elements.opponentCards.innerText = opponentDeck.length;
 }
 
 function updateImgs() {
     const yourCardElement = getElement('your-current-card');
     const opponentCardElement = getElement('opponent-current-card');
+    yourCardElement.dataset.type = yourCard.type;
+    opponentCardElement.dataset.type = opponentCard.type;
 
     if (yourTurn) {
         yourCardElement.classList.remove('card-hidden');
@@ -430,6 +445,7 @@ function updateStatsButtons() {
 function createStatButton(stat, id, card, showStatValue, isClickable) {
     const statButton = document.createElement('button');
     statButton.id = id;
+    statButton.disabled = !isClickable;
 
     const statDescription = document.createElement('span');
     statDescription.innerText = stat.replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -450,6 +466,8 @@ function createStatButton(stat, id, card, showStatValue, isClickable) {
 
 // Gameplay Functions
 function chooseStat(e) {
+    if (!yourTurn || roundResolving) return;
+    roundResolving = true;
     yourStat = e.currentTarget.id;
     opponentStat = getOpponentStat(yourStat);
 
@@ -461,6 +479,8 @@ function chooseStat(e) {
 }
 
 function opponentChooseStat() {
+    if (yourTurn || roundResolving) return;
+    roundResolving = true;
     opponentStat = getHighestStat(opponentCard);
     if (!stats.includes(opponentStat)) opponentStat = 'HP';
     yourStat = getOpponentStat(opponentStat);
@@ -473,13 +493,13 @@ function opponentChooseStat() {
 
 function disableYourButtons() {
     const yourButtons = elements.yourOptions.querySelectorAll('button');
-    yourButtons.forEach(button => button.style.pointerEvents = 'none');
+    yourButtons.forEach(button => { button.disabled = true; });
 }
 
 function revealCard(onRevealed) {
+    updateTurnMessage('resolving');
     const hiddenCardElement = getElement(yourTurn ? 'opponent-current-card' : 'your-current-card');
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const halfFlipDuration = reduceMotion ? 0 : 300;
+    const halfFlipDuration = prefersReducedMotion() ? 0 : 300;
 
     hiddenCardElement.classList.add('card-flipping');
 
@@ -529,7 +549,6 @@ function highlightStats() {
 }
 
 function compareStats() {
-    updateTurnMessage('resolving');
     yourValue = getStatValue(yourCard, yourStat);
     opponentValue = getStatValue(opponentCard, opponentStat);
     yourValueWithMultiplier = yourValue;
@@ -551,50 +570,47 @@ function compareStats() {
 }
 
 function updateCompareStatsLog() {
+    if (yourValueWithMultiplier > opponentValueWithMultiplier) {
+        addLog('You won the round', 'win');
+    } else if (yourValueWithMultiplier < opponentValueWithMultiplier) {
+        addLog('Opponent won the round', 'loss');
+    } else {
+        addLog('Round tied', 'draw');
+    }
+
+    const comparison = addLog('', 'comparison');
+    function addScore(owner, stat, value) {
+        const side = document.createElement('span');
+        const label = document.createElement('span');
+        const score = document.createElement('strong');
+        label.textContent = owner;
+        score.textContent = value;
+        side.append(label, score, stat.replace(/([a-z])([A-Z])/g, '$1 $2'));
+        comparison.append(side);
+    }
+    addScore('You', yourStat, yourValueWithMultiplier);
+    addScore('Opponent', opponentStat, opponentValueWithMultiplier);
+
     // compare types
     const yourAttackIsCompared = ['Attack', 'SpecialAttack'].includes(yourStat);
     const attackCard = yourAttackIsCompared ? yourCard : opponentCard;
     const defenseCard = yourAttackIsCompared ? opponentCard : yourCard;
     const attackStat = yourAttackIsCompared ? yourStat : opponentStat;
-    const defenseStat = yourAttackIsCompared ? opponentStat : yourStat;
-    const attackValue = yourAttackIsCompared ? yourValue : opponentValue;
-    const attackValueWithMultiplier = yourAttackIsCompared
-        ? yourValueWithMultiplier
-        : opponentValueWithMultiplier;
-
-    if (['Attack', 'SpecialAttack'].includes(attackStat)) {
-        if (attackValueWithMultiplier === 0) {
-            addLog(`${attackCard.type} ${attackStat} is cancelled against ${defenseCard.type} ${defenseStat}`);
-        } else if (attackValueWithMultiplier < attackValue) {
-            addLog(`${attackCard.type} ${attackStat} is reduced against ${defenseCard.type} ${defenseStat}`);
-        } else if (attackValueWithMultiplier > attackValue) {
-            addLog(`${attackCard.type} ${attackStat} is increased against ${defenseCard.type} ${defenseStat}`);
-        }
-    }
-
-    // compare stats
-    addLog(`${yourStat} VS. ${opponentStat}`, 'comparison-label');
-    addLog(`${yourValueWithMultiplier} VS. ${opponentValueWithMultiplier}`, 'comparison-values');
-
-    // result
-    if (yourValueWithMultiplier > opponentValueWithMultiplier) {
-        addLog(`You win!`, 'win');
-    } else if (yourValueWithMultiplier < opponentValueWithMultiplier) {
-        addLog(`You lose!`, 'loss');
-    } else {
-        addLog(`Draw!`, 'draw');
+    if (typeMultiplier !== 1) {
+        const statLabel = attackStat.replace(/([a-z])([A-Z])/g, '$1 $2');
+        addLog(`${attackCard.type} vs. ${defenseCard.type} · ${statLabel} ×${typeMultiplier}`);
     }
 }
 
 function addCurrentCardsToWinner() {
-    let evolutionHappened = false;
+    let evolutionAnimating = false;
 
     if (yourValueWithMultiplier > opponentValueWithMultiplier) {
-        evolutionHappened = processEvolutionResult(yourCard, opponentCard);
+        evolutionAnimating = processEvolutionResult(yourCard, opponentCard);
         yourDeck.unshift(yourCard, opponentCard);
         yourTurn = true;
     } else if (yourValueWithMultiplier < opponentValueWithMultiplier) {
-        evolutionHappened = processEvolutionResult(opponentCard, yourCard);
+        evolutionAnimating = processEvolutionResult(opponentCard, yourCard);
         opponentDeck.unshift(yourCard, opponentCard);
         yourTurn = false;
     } else {
@@ -602,7 +618,14 @@ function addCurrentCardsToWinner() {
         opponentDeck.unshift(opponentCard);
     }
 
-    if (evolutionHappened) {
+    updateDecksLength();
+    if (yourDeck.length && opponentDeck.length) {
+        saveGame();
+    } else {
+        clearSavedGame();
+    }
+
+    if (evolutionAnimating) {
         setTimeout(showContinueButton, 2200);
     } else {
         showContinueButton();
@@ -633,6 +656,10 @@ function processEvolutionResult(winner, loser) {
     winner.xp = 0;
     winner.hasEvolved = true;
     addLog(`${previousName} evolved into ${winner.name}!`);
+    if (prefersReducedMotion()) {
+        refreshDisplayedCard(winner, winner === yourCard);
+        return false;
+    }
     playEvolutionAnimation(winner, previousName);
     return true;
 }
@@ -665,6 +692,7 @@ function refreshDisplayedCard(card, isYourCard) {
     const optionsElement = isYourCard ? elements.yourOptions : elements.opponentOptions;
     const idPrefix = isYourCard ? '' : 'opp-';
 
+    getElement(isYourCard ? 'your-current-card' : 'opponent-current-card').dataset.type = card.type;
     nameElement.innerText = card.name;
     typeElement.src = `img/types/${card.type}.png`.toLowerCase();
     typeElement.alt = `${card.type} Type`;
@@ -689,6 +717,11 @@ function resetCardProgress(card) {
     card.hasEvolved = false;
 
     if (hadProgress) {
+        if (previousName !== card.name) {
+            refreshDisplayedCard(card, card === yourCard);
+        } else {
+            updateXpDisplay();
+        }
         const message = previousName === card.name
             ? `${card.name} lost its XP.`
             : `${previousName} returned to ${card.name}.`;
@@ -697,24 +730,17 @@ function resetCardProgress(card) {
 }
 
 function updateChosenStatValue(chosenStat, oldValue, newValue) {
-    const chosenStatElement = getElement(chosenStat);
+    if (oldValue === newValue) return;
 
-    if (oldValue != newValue) {
-        chosenStatElement.querySelector('.stat-value').innerText = `${oldValue} => ${newValue}`;
-    }
-
-    applyStatAnimation(chosenStat, oldValue, newValue);
-}
-
-function applyStatAnimation(chosenStat, oldStatValue, newStatValue) {
-    const chosenStatElement = getElement(chosenStat);
-
-    if (oldStatValue < newStatValue) {
-        chosenStatElement.classList.add('stat-increased');
-    } else if (oldStatValue > newStatValue) {
-        chosenStatElement.classList.add('stat-reduced');
-    }
-
+    const button = getElement(chosenStat);
+    const direction = newValue > oldValue ? 'increased' : 'reduced';
+    const original = document.createElement('del');
+    const adjusted = document.createElement('strong');
+    original.textContent = oldValue;
+    adjusted.textContent = `${newValue > oldValue ? '↑' : '↓'}${newValue}`;
+    button.dataset.adjustment = direction;
+    button.setAttribute('aria-label', `${button.firstElementChild.textContent} ${direction} from ${oldValue} to ${newValue}`);
+    button.querySelector('.stat-value').replaceChildren(original, adjusted);
 }
 
 function applyCardsAnimations() {
@@ -744,23 +770,24 @@ function handleGameOver() {
     showElement('menu');
     const resultMessage = getElement('result-message');
 
-    resultMessage.innerText = yourDeck.length === 0 ? 'You lose!' : 'You win!';
+    const won = yourDeck.length > 0;
+    resultMessage.dataset.outcome = won ? 'win' : 'loss';
+    resultMessage.innerText = won ? 'You won the game!' : 'Opponent won the game';
 }
 
 // Display Handling
 function hideElements(...selectors) {
-    selectors.forEach(selector => getQuerySelector(selector).style.display = 'none');
+    selectors.forEach(selector => { getQuerySelector(selector).hidden = true; });
 }
 
 function showElement(selector) {
-    getElement(selector).style.display = 'flex';
+    getElement(selector).hidden = false;
 }
 
 function selectPack(pack, useEvolutionMode = false) {
     clearSavedGame();
     evolutionMode = useEvolutionMode;
     currentPack = [...pack];
-    deckLength = currentPack.length / 2;
     startGame();
 }
 
@@ -775,3 +802,30 @@ elements.enterLandscapeButton.addEventListener('click', requestLandscapeMode);
 elements.continuePortraitButton.addEventListener('click', dismissOrientationPrompt);
 
 updateResumeOption();
+
+const shell = document.querySelector('.app-shell');
+const orientationPanel = elements.orientationPrompt.querySelector('.orientation-prompt-content');
+
+function fitLayout() {
+    const availableHeight = document.body.clientHeight;
+    const availableWidth = document.body.clientWidth;
+    const fit = Math.min(1, availableHeight / shell.offsetHeight, availableWidth / shell.offsetWidth);
+    shell.style.setProperty('--fit', fit);
+
+    if (orientationPanel.offsetHeight) {
+        const padding = getComputedStyle(elements.orientationPrompt);
+        const panelHeight = availableHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom);
+        orientationPanel.style.setProperty('--fit', Math.min(1, panelHeight / orientationPanel.offsetHeight));
+    }
+}
+
+const layoutObserver = new ResizeObserver(fitLayout);
+[document.body, shell, orientationPanel].forEach(element => layoutObserver.observe(element));
+new MutationObserver(fitLayout).observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ['hidden', 'open', 'class', 'data-dismissed']
+});
+fitLayout();
