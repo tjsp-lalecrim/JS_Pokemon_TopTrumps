@@ -124,6 +124,7 @@ img {
 }
 
 .header {
+    width: 100%;
     background: var(--surface);
     border: 1px solid var(--card-border);
     border-radius: var(--radius-lg);
@@ -645,6 +646,7 @@ img {
 
 .menu > * {
     width: 100%;
+    flex-shrink: 0;
 }
 
 .menu-message {
@@ -654,25 +656,14 @@ img {
 }
 
 .menu-heading {
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.menu-heading h2 {
-    font-size: clamp(1.6rem, 3vw, 2.25rem);
-    letter-spacing: 0.05em;
-}
-
-.menu-heading p {
-    color: var(--text-secondary);
-    font-size: clamp(0.92rem, 1.5vw, 1rem);
+    font-size: clamp(1.25rem, 3vw, 1.65rem);
+    text-align: left;
 }
 
 .resume-game {
-    align-self: center;
-    display: inline-flex;
+    min-height: 44px;
+    text-align: center;
+    color: #082338;
 }
 
 .resume-game[hidden] {
@@ -681,7 +672,7 @@ img {
 
 .packs {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(clamp(140px, 30vw, 190px), 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: clamp(0.65rem, 1.75vw, 1.1rem);
 }
 
@@ -689,7 +680,7 @@ img {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     gap: clamp(0.55rem, 1.6vw, 0.75rem);
     padding: clamp(0.75rem, 2vw, 1.1rem);
     border-radius: var(--radius-md);
@@ -718,7 +709,8 @@ img {
     height: auto;
     max-width: 120px;
     object-fit: contain;
-    filter: drop-shadow(0 16px 24px rgba(8, 15, 35, 0.55));
+    border-radius: 6px;
+    image-rendering: pixelated;
 }
 
 .pokemon-pack small {
@@ -731,21 +723,41 @@ img {
     background: linear-gradient(155deg, rgba(250, 204, 21, 0.12), rgba(12, 20, 35, 0.78));
 }
 
-.rules {
+.menu-reference {
+    display: grid;
+    gap: 0.4rem;
+    border-top: 1px solid var(--card-border);
+    padding-top: 0.75rem;
+}
+
+.menu-reference details {
+    min-width: 0;
+    background: rgba(12, 20, 35, 0.65);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+}
+
+.menu-reference summary {
+    padding: 0.7rem 1rem;
+    min-height: 44px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.menu-reference summary::marker { color: var(--accent); }
+
+.menu-reference summary:focus-visible, .resume-game:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.rules, .type-chart {
     display: flex;
     flex-direction: column;
     gap: clamp(0.5rem, 1.6vw, 0.75rem);
-    background: rgba(12, 20, 35, 0.65);
-    border-radius: var(--radius-md);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    padding: clamp(0.75rem, 2vw, 1.1rem);
+    padding: 0 1rem 1rem;
     color: var(--text-secondary);
     line-height: 1.6;
-}
-
-.rules h3 {
-    color: var(--text-primary);
-    font-size: 1.1rem;
 }
 
 .rules ol {
@@ -757,23 +769,6 @@ img {
 
 .rules li {
     padding-left: 0.25rem;
-}
-
-.type-chart {
-    display: flex;
-    flex-direction: column;
-    gap: clamp(0.55rem, 1.8vw, 0.85rem);
-    background: rgba(12, 20, 35, 0.65);
-    border-radius: var(--radius-md);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    padding: clamp(0.75rem, 2vw, 1.1rem);
-}
-
-.type-chart-title {
-    text-align: center;
-    color: var(--text-primary);
-    font-weight: 600;
-    letter-spacing: 0.05em;
 }
 
 .type-chart-table {
