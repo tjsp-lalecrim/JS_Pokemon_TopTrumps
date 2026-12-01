@@ -318,6 +318,7 @@ function hideContinueButton() {
 
 function showContinueButton() {
     elements.continueButton.hidden = false;
+    updateTurnMessage(yourDeck.length && opponentDeck.length ? 'roundComplete' : 'gameComplete');
     elements.continueButton.scrollIntoView({
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
         block: 'nearest'
@@ -328,7 +329,9 @@ function updateTurnMessage(state) {
     const messages = {
         human: 'Your turn — choose a stat',
         opponent: 'Opponent is choosing...',
-        resolving: 'Resolving round...'
+        resolving: 'Resolving round...',
+        roundComplete: 'Round complete — continue to the next round',
+        gameComplete: 'Game complete — continue to the menu'
     };
 
     elements.turnMessage.dataset.state = state;
@@ -487,6 +490,7 @@ function disableYourButtons() {
 }
 
 function revealCard(onRevealed) {
+    updateTurnMessage('resolving');
     const hiddenCardElement = getElement(yourTurn ? 'opponent-current-card' : 'your-current-card');
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const halfFlipDuration = reduceMotion ? 0 : 300;
@@ -539,7 +543,6 @@ function highlightStats() {
 }
 
 function compareStats() {
-    updateTurnMessage('resolving');
     yourValue = getStatValue(yourCard, yourStat);
     opponentValue = getStatValue(opponentCard, opponentStat);
     yourValueWithMultiplier = yourValue;
