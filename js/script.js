@@ -61,7 +61,6 @@ async function requestLandscapeMode() {
 
 // Global variables
 let currentPack = [];
-let deckLength = 0;
 let yourDeck = [];
 let opponentDeck = [];
 let yourCard = null;
@@ -74,6 +73,7 @@ let typeMultiplier = 1;
 let yourValueWithMultiplier = 0;
 let opponentValueWithMultiplier = 0;
 let yourTurn = true;
+let roundResolving = false;
 let evolutionMode = false;
 
 const EVOLUTION_XP = 2;
@@ -126,34 +126,36 @@ function createPlayableCard(card) {
 function serializeCard(card) {
     return {
         name: card.name,
-        type: card.type,
-        hp: card.hp,
-        attack: card.attack,
-        defense: card.defense,
-        specialAttack: card.specialAttack,
-        specialDefense: card.specialDefense,
-        speed: card.speed,
         baseName: card.baseName,
-        xp: card.xp,
-        hasEvolved: card.hasEvolved
+        xp: card.xp
     };
 }
 
 function restoreCard(savedCard) {
-    const card = new PokemonCard(
-        savedCard.name, savedCard.type, savedCard.hp, savedCard.attack,
-        savedCard.defense, savedCard.specialAttack, savedCard.specialDefense,
-        savedCard.speed
-    );
-    card.baseName = savedCard.baseName || savedCard.name;
-    card.xp = Number.isInteger(savedCard.xp) ? savedCard.xp : 0;
-    card.hasEvolved = savedCard.hasEvolved === true;
+    const card = createPlayableCard(cardCatalog.get(savedCard.name));
+    card.baseName = savedCard.baseName;
+    card.xp = savedCard.xp;
+    card.hasEvolved = card.name !== card.baseName;
     return card;
+}
+
+function isValidSavedCard(card, inEvolutionMode) {
+    if (!card || !cardCatalog.has(card.name) || !cardCatalog.has(card.baseName) ||
+        !Number.isInteger(card.xp) || card.xp < 0 || card.xp >= EVOLUTION_XP) return false;
+
+    if (!inEvolutionMode) return card.name === card.baseName && card.xp === 0;
+    if (!evolutionPack.some(base => base.name === card.baseName)) return false;
+    if (card.xp > 0 && !evolutionMap[card.name]) return false;
+
+    for (let form = card.baseName; form; form = evolutionMap[form]) {
+        if (form === card.name) return true;
+    }
+    return false;
 }
 
 function isValidSavedGame(savedGame) {
     const isValidDeck = deck => Array.isArray(deck) && deck.length > 0 &&
-        deck.every(card => card && typeof card.name === 'string' && cardCatalog.has(card.name));
+        deck.every(card => isValidSavedCard(card, savedGame.evolutionMode));
 
     return savedGame?.version === 1 &&
         typeof savedGame.yourTurn === 'boolean' &&
@@ -245,12 +247,17 @@ function resetVariables() {
 
 // Deck Handling
 function mountDecks() {
-    const cards = currentPack.map(createPlayableCard);
-    const shuffledCards = cards.sort(() => Math.random() - 0.5);
+    const shuffledCards = currentPack.map(createPlayableCard);
+    for (let i = shuffledCards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffledCards[i], shuffledCards[j]] = [shuffledCards[j], shuffledCards[i]];
+    }
 
+    const deckLength = Math.floor(shuffledCards.length / 2);
     yourDeck = shuffledCards.slice(0, deckLength);
     opponentDeck = shuffledCards.slice(deckLength, deckLength * 2);
 
+    saveGame();
     popCards();
 }
 
@@ -259,10 +266,9 @@ function popCards() {
         return handleGameOver();
     }
 
-    saveGame();
-
     yourCard = yourDeck.pop();
     opponentCard = opponentDeck.pop();
+    roundResolving = false;
 
     hideContinueButton();
     resetLog();
@@ -450,6 +456,8 @@ function createStatButton(stat, id, card, showStatValue, isClickable) {
 
 // Gameplay Functions
 function chooseStat(e) {
+    if (!yourTurn || roundResolving) return;
+    roundResolving = true;
     yourStat = e.currentTarget.id;
     opponentStat = getOpponentStat(yourStat);
 
@@ -461,6 +469,8 @@ function chooseStat(e) {
 }
 
 function opponentChooseStat() {
+    if (yourTurn || roundResolving) return;
+    roundResolving = true;
     opponentStat = getHighestStat(opponentCard);
     if (!stats.includes(opponentStat)) opponentStat = 'HP';
     yourStat = getOpponentStat(opponentStat);
@@ -473,7 +483,7 @@ function opponentChooseStat() {
 
 function disableYourButtons() {
     const yourButtons = elements.yourOptions.querySelectorAll('button');
-    yourButtons.forEach(button => button.style.pointerEvents = 'none');
+    yourButtons.forEach(button => { button.disabled = true; });
 }
 
 function revealCard(onRevealed) {
@@ -600,6 +610,12 @@ function addCurrentCardsToWinner() {
     } else {
         yourDeck.unshift(yourCard);
         opponentDeck.unshift(opponentCard);
+    }
+
+    if (yourDeck.length && opponentDeck.length) {
+        saveGame();
+    } else {
+        clearSavedGame();
     }
 
     if (evolutionHappened) {
@@ -760,7 +776,6 @@ function selectPack(pack, useEvolutionMode = false) {
     clearSavedGame();
     evolutionMode = useEvolutionMode;
     currentPack = [...pack];
-    deckLength = currentPack.length / 2;
     startGame();
 }
 

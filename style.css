@@ -771,6 +771,11 @@ img {
     box-shadow: var(--shadow-sm);
 }
 
+.pokemon-pack:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
 .pokemon-pack:hover {
     transform: translateY(-6px);
     border-color: rgba(56, 189, 248, 0.55);
