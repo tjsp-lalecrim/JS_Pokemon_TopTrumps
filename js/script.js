@@ -327,10 +327,6 @@ function prefersReducedMotion() {
 function showContinueButton() {
     elements.continueButton.hidden = false;
     updateTurnMessage(yourDeck.length && opponentDeck.length ? 'roundComplete' : 'gameComplete');
-    elements.continueButton.scrollIntoView({
-        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-        block: 'nearest'
-    });
 }
 
 function updateTurnMessage(state) {
@@ -806,3 +802,30 @@ elements.enterLandscapeButton.addEventListener('click', requestLandscapeMode);
 elements.continuePortraitButton.addEventListener('click', dismissOrientationPrompt);
 
 updateResumeOption();
+
+const shell = document.querySelector('.app-shell');
+const orientationPanel = elements.orientationPrompt.querySelector('.orientation-prompt-content');
+
+function fitLayout() {
+    const availableHeight = document.body.clientHeight;
+    const availableWidth = document.body.clientWidth;
+    const fit = Math.min(1, availableHeight / shell.offsetHeight, availableWidth / shell.offsetWidth);
+    shell.style.setProperty('--fit', fit);
+
+    if (orientationPanel.offsetHeight) {
+        const padding = getComputedStyle(elements.orientationPrompt);
+        const panelHeight = availableHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom);
+        orientationPanel.style.setProperty('--fit', Math.min(1, panelHeight / orientationPanel.offsetHeight));
+    }
+}
+
+const layoutObserver = new ResizeObserver(fitLayout);
+[document.body, shell, orientationPanel].forEach(element => layoutObserver.observe(element));
+new MutationObserver(fitLayout).observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ['hidden', 'open', 'class', 'data-dismissed']
+});
+fitLayout();

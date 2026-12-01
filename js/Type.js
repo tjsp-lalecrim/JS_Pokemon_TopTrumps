@@ -56,28 +56,24 @@ function getHintByType(type) {
     return hintChart[type] || [];
 }
 
-function writeTypeChartTable(typeChart) {
-    const table = document.getElementById('type-chart');
-    const types = Object.keys(typeChart);
-    
-    let html = '<thead><tr><th scope="col">Attacker</th>';
-    
-    // Create header row
-    types.forEach(defender => {
-        html += `<th scope="col">${defender}</th>`;
-    });
-    html += '</tr></thead><tbody>';
-    
-    // Create data rows
-    types.forEach(attacker => {
-        html += `<tr><th scope="row">${attacker}</th>`;
-        types.forEach(defender => {
-            html += `<td>${typeChart[attacker][defender]}</td>`;
-        });
-        html += '</tr>';
-    });
-    
-    table.innerHTML = html + '</tbody>';
+const attackingTypePicker = document.getElementById('attacking-type');
+for (const type of Object.keys(typeChart)) {
+    attackingTypePicker.add(new Option(type, type));
 }
 
-writeTypeChartTable(typeChart);
+function renderTypeMatchups() {
+    const chart = document.getElementById('type-chart');
+    chart.replaceChildren();
+    for (const [defender, multiplier] of Object.entries(typeChart[attackingTypePicker.value])) {
+        const entry = document.createElement('div');
+        const name = document.createElement('dt');
+        const value = document.createElement('dd');
+        name.textContent = defender;
+        value.textContent = multiplier + '×';
+        entry.append(name, value);
+        chart.append(entry);
+    }
+}
+
+attackingTypePicker.addEventListener('change', renderTypeMatchups);
+renderTypeMatchups();
