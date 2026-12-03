@@ -143,6 +143,7 @@ let roundResolving = false;
 let evolutionMode = false;
 let gameTimeoutGeneration = 0;
 const pendingGameTimeouts = new Set();
+let roundPhase = 'idle';
 
 const EVOLUTION_XP = 2;
 const OPPONENT_THINKING_DELAY = 600;
@@ -208,11 +209,7 @@ function createPlayableCard(card) {
 }
 
 function serializeCard(card) {
-    return {
-        name: card.name,
-        baseName: card.baseName,
-        xp: card.xp
-    };
+    return SavedGameStore.serializeCard(card);
 }
 
 function restoreCard(savedCard) {
@@ -241,21 +238,30 @@ function isValidSavedGame(savedGame) {
     const isValidDeck = deck => Array.isArray(deck) && deck.length > 0 &&
         deck.every(card => isValidSavedCard(card, savedGame.evolutionMode));
 
-    return savedGame?.version === 1 &&
+    if (!(savedGame?.version === 1 &&
         typeof savedGame.yourTurn === 'boolean' &&
         typeof savedGame.evolutionMode === 'boolean' &&
         isValidDeck(savedGame.yourDeck) &&
-        isValidDeck(savedGame.opponentDeck);
+        isValidDeck(savedGame.opponentDeck))) {
+        return false;
+    }
+
+    if (savedGame.roundPhase !== undefined &&
+        !['idle', 'revealing', 'resolved'].includes(savedGame.roundPhase)) {
+        return false;
+    }
+
+    const hasYourCard = savedGame.yourCard != null;
+    const hasOpponentCard = savedGame.opponentCard != null;
+    if (hasYourCard !== hasOpponentCard) return false;
+    if (!hasYourCard) return true;
+
+    return isValidSavedCard(savedGame.yourCard, savedGame.evolutionMode) &&
+        isValidSavedCard(savedGame.opponentCard, savedGame.evolutionMode);
 }
 
 function readSavedGame() {
-    try {
-        const savedGame = JSON.parse(localStorage.getItem(SAVED_GAME_KEY));
-        return isValidSavedGame(savedGame) ? savedGame : null;
-    } catch (error) {
-        console.warn('The saved game could not be read.', error);
-        return null;
-    }
+    return SavedGameStore.read(localStorage, SAVED_GAME_KEY, isValidSavedGame);
 }
 
 function updateResumeOption() {
@@ -263,27 +269,20 @@ function updateResumeOption() {
 }
 
 function saveGame() {
-    const savedGame = {
-        version: 1,
+    const savedGame = SavedGameStore.createSavedGame({
         yourDeck: yourDeck.map(serializeCard),
         opponentDeck: opponentDeck.map(serializeCard),
         yourTurn,
-        evolutionMode
-    };
-
-    try {
-        localStorage.setItem(SAVED_GAME_KEY, JSON.stringify(savedGame));
-    } catch (error) {
-        console.warn('The game could not be saved.', error);
-    }
+        evolutionMode,
+        yourCard,
+        opponentCard,
+        roundPhase
+    });
+    SavedGameStore.write(localStorage, SAVED_GAME_KEY, savedGame);
 }
 
 function clearSavedGame() {
-    try {
-        localStorage.removeItem(SAVED_GAME_KEY);
-    } catch (error) {
-        console.warn('The saved game could not be removed.', error);
-    }
+    SavedGameStore.remove(localStorage, SAVED_GAME_KEY);
     elements.resumeButton.hidden = true;
 }
 
@@ -298,12 +297,19 @@ function resumeSavedGame() {
     opponentDeck = savedGame.opponentDeck.map(restoreCard);
     yourTurn = savedGame.yourTurn;
     evolutionMode = savedGame.evolutionMode;
-    yourCard = null;
-    opponentCard = null;
+    roundResolving = false;
+    roundPhase = 'idle';
 
     hideElements('.menu', 'header');
     showElement('table');
-    popCards();
+
+    if (savedGame.yourCard != null && savedGame.opponentCard != null) {
+        yourCard = restoreCard(savedGame.yourCard);
+        opponentCard = restoreCard(savedGame.opponentCard);
+        mountCurrentRound();
+    } else {
+        popCards();
+    }
 }
 
 // Game Initialization
@@ -328,6 +334,7 @@ function resetVariables() {
     yourValueWithMultiplier = 0;
     opponentValueWithMultiplier = 0;
     yourTurn = true;
+    roundPhase = 'idle';
 }
 
 // Deck Handling
@@ -355,7 +362,12 @@ function popCards() {
     updateDecksLength();
     yourCard = yourDeck.pop();
     opponentCard = opponentDeck.pop();
+    mountCurrentRound();
+}
+
+function mountCurrentRound() {
     roundResolving = false;
+    roundPhase = 'idle';
 
     hideContinueButton();
     resetLog();
@@ -365,7 +377,7 @@ function popCards() {
     updateStatsButtons();
     updateXpDisplay();
     updateTurnMessage(yourTurn ? 'human' : 'opponent');
-    //addLog(yourTurn ? 'Your turn' : 'Opponent turn');
+    saveGame();
 
     if (!yourTurn) {
         scheduleGameTimeout(opponentChooseStat, OPPONENT_THINKING_DELAY);
@@ -550,8 +562,10 @@ function createStatButton(stat, id, card, showStatValue, isClickable) {
 function chooseStat(e) {
     if (!yourTurn || roundResolving) return;
     roundResolving = true;
+    roundPhase = 'revealing';
     yourStat = e.currentTarget.id;
     opponentStat = getOpponentStat(yourStat);
+    saveGame();
 
     disableYourButtons();
     revealCard(() => {
@@ -563,9 +577,11 @@ function chooseStat(e) {
 function opponentChooseStat() {
     if (yourTurn || roundResolving) return;
     roundResolving = true;
+    roundPhase = 'revealing';
     opponentStat = getHighestStat(opponentCard);
     if (!stats.includes(opponentStat)) opponentStat = 'HP';
     yourStat = getOpponentStat(opponentStat);
+    saveGame();
 
     revealCard(() => {
         highlightStats();
@@ -701,6 +717,9 @@ function addCurrentCardsToWinner() {
     }
 
     updateDecksLength();
+    yourCard = null;
+    opponentCard = null;
+    roundPhase = 'idle';
     if (yourDeck.length && opponentDeck.length) {
         saveGame();
     } else {
