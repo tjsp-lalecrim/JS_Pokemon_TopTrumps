@@ -141,6 +141,8 @@ let opponentValueWithMultiplier = 0;
 let yourTurn = true;
 let roundResolving = false;
 let evolutionMode = false;
+let gameTimeoutGeneration = 0;
+const pendingGameTimeouts = new Set();
 let roundPhase = 'idle';
 
 const EVOLUTION_XP = 2;
@@ -170,6 +172,22 @@ const evolutionMap = {
     Staryu: 'Starmie', Omanyte: 'Omastar', Kabuto: 'Kabutops',
     Dratini: 'Dragonair', Dragonair: 'Dragonite'
 };
+
+function cancelPendingGameTimeouts() {
+    gameTimeoutGeneration += 1;
+    pendingGameTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
+    pendingGameTimeouts.clear();
+}
+
+function scheduleGameTimeout(callback, delay) {
+    const generation = gameTimeoutGeneration;
+    const timeoutId = setTimeout(() => {
+        pendingGameTimeouts.delete(timeoutId);
+        if (generation !== gameTimeoutGeneration) return;
+        callback();
+    }, delay);
+    pendingGameTimeouts.add(timeoutId);
+}
 
 const cardCatalog = new Map(allCards.map(card => [card.name, card]));
 const evolutionPack = firstStagePack.filter(card => evolutionMap[card.name]);
@@ -296,6 +314,7 @@ function resumeSavedGame() {
 
 // Game Initialization
 function startGame() {
+    cancelPendingGameTimeouts();
     hideElements('.menu','header');
     showElement('table');
     resetVariables();
@@ -335,6 +354,7 @@ function mountDecks() {
 }
 
 function popCards() {
+    cancelPendingGameTimeouts();
     if (yourDeck.length === 0 || opponentDeck.length === 0) {
         return handleGameOver();
     }
@@ -360,7 +380,7 @@ function mountCurrentRound() {
     saveGame();
 
     if (!yourTurn) {
-        setTimeout(opponentChooseStat, OPPONENT_THINKING_DELAY);
+        scheduleGameTimeout(opponentChooseStat, OPPONENT_THINKING_DELAY);
     }
 }
 
@@ -581,7 +601,7 @@ function revealCard(onRevealed) {
 
     hiddenCardElement.classList.add('card-flipping');
 
-    setTimeout(() => {
+    scheduleGameTimeout(() => {
         if (yourTurn) {
             elements.opponentImg.src = `img/pokemons/${opponentCard.name}.png`;
             elements.opponentName.innerText = opponentCard.name;
@@ -594,7 +614,7 @@ function revealCard(onRevealed) {
         revealStats();
     }, halfFlipDuration);
 
-    setTimeout(() => {
+    scheduleGameTimeout(() => {
         hiddenCardElement.classList.remove('card-flipping');
         if (typeof onRevealed === 'function') onRevealed();
     }, halfFlipDuration * 2);
@@ -707,7 +727,7 @@ function addCurrentCardsToWinner() {
     }
 
     if (evolutionAnimating) {
-        setTimeout(showContinueButton, 2200);
+        scheduleGameTimeout(showContinueButton, 2200);
     } else {
         showContinueButton();
     }
@@ -753,13 +773,13 @@ function playEvolutionAnimation(card, previousName) {
     banner.innerText = `${previousName} is evolving...`;
     cardElement.classList.add('evolving');
 
-    setTimeout(() => {
+    scheduleGameTimeout(() => {
         refreshDisplayedCard(card, isYourCard);
         banner.innerText = `${card.name}!`;
         cardElement.classList.add('evolution-revealed');
     }, 700);
 
-    setTimeout(() => {
+    scheduleGameTimeout(() => {
         cardElement.classList.remove('evolving', 'evolution-revealed');
         banner.innerText = '';
     }, 2100);
