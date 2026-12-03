@@ -25,11 +25,11 @@
     </aside>
 
     <div class="app-shell">
-        <header id="header" class="header">
+        <header id="header" class="header" tabindex="-1">
             <h1>Pokémon Top Trumps</h1>
         </header>
 
-        <div id="table" class="table" hidden>
+        <section id="table" class="table" aria-label="Game board" hidden>
             <div class="row turn-row">
                 <span id="turn-message" class="badge" role="status" aria-live="polite"></span>
             </div>
@@ -41,9 +41,9 @@
                     <div id="your-current-card" class="card">
                         <span class="pokemon-label">
                             <span id="your-label"></span>
-                            <img id="your-type" src="" alt="Your Type">
+                            <img id="your-type" src="" alt="" aria-hidden="true">
                         </span>
-                        <img id="your-img" src="" alt="Pokemon Card">
+                        <img id="your-img" src="" alt="" aria-hidden="true">
                         <div id="your-options" class="stat-options"></div>
                         <div id="your-evolution-banner" class="evolution-banner" aria-live="polite"></div>
                     </div>
@@ -55,9 +55,9 @@
                     <div id="opponent-current-card" class="card">
                         <span class="pokemon-label">
                             <span id="opponent-label"></span>
-                            <img id="opponent-type" src="" alt="Opponent Type">
+                            <img id="opponent-type" src="" alt="" aria-hidden="true">
                         </span>
-                        <img id="opponent-img" src="" alt="Pokemon Card">
+                        <img id="opponent-img" src="" alt="" aria-hidden="true">
                         <div id="opponent-options" class="stat-options"></div>
                         <div id="opponent-evolution-banner" class="evolution-banner" aria-live="polite"></div>
                     </div>
@@ -72,7 +72,7 @@
                     <button id="next-turn" class="primary-action" type="button" hidden>Continue</button>
                 </div>
             </div>
-        </div>
+        </section>
 
         <main id="menu" class="menu">
             <span id="result-message" class="menu-message"></span>

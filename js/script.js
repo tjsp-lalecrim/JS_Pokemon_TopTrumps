@@ -3,6 +3,7 @@ const getElement = (id) => document.getElementById(id);
 const getQuerySelector = (selector) => document.querySelector(selector);
 
 const elements = {
+    appShell: getQuerySelector('.app-shell'),
     header: getQuerySelector('header'),
     gameLog: getElement('game-log'),
     yourPoints: getQuerySelector('#your-points'),
@@ -37,8 +38,69 @@ const elements = {
     continuePortraitButton: getElement('continue-portrait')
 };
 
+const portraitPromptMedia = window.matchMedia('(max-width: 768px) and (orientation: portrait)');
+let orientationPromptActive = false;
+
+function focusAvailableGameControl() {
+    if (!elements.continueButton.hidden) {
+        elements.continueButton.focus();
+    } else if (!getElement('menu').hidden) {
+        getElement('first-stage-pack').focus();
+    } else {
+        elements.header.focus();
+    }
+}
+
+function syncOrientationPrompt() {
+    const wasActive = orientationPromptActive;
+    orientationPromptActive = portraitPromptMedia.matches &&
+        elements.orientationPrompt.dataset.dismissed !== 'true';
+    elements.appShell.inert = orientationPromptActive;
+
+    if (orientationPromptActive) {
+        elements.orientationPrompt.setAttribute('aria-modal', 'true');
+        if (!wasActive) elements.enterLandscapeButton.focus();
+    } else {
+        elements.orientationPrompt.removeAttribute('aria-modal');
+        if (wasActive && elements.orientationPrompt.contains(document.activeElement)) {
+            focusAvailableGameControl();
+        }
+    }
+}
+
 function dismissOrientationPrompt() {
     elements.orientationPrompt.dataset.dismissed = 'true';
+    syncOrientationPrompt();
+}
+
+function containOrientationPromptFocus(event) {
+    if (!orientationPromptActive) return;
+
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        dismissOrientationPrompt();
+        return;
+    }
+
+    if (event.key !== 'Tab') return;
+    const buttons = Array.from(elements.orientationPrompt.querySelectorAll('button:not(:disabled)'));
+    if (!buttons.length) {
+        event.preventDefault();
+        return;
+    }
+    const firstButton = buttons[0];
+    const lastButton = buttons[buttons.length - 1];
+
+    if (!buttons.includes(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? lastButton : firstButton).focus();
+    } else if (event.shiftKey && document.activeElement === firstButton) {
+        event.preventDefault();
+        lastButton.focus();
+    } else if (!event.shiftKey && document.activeElement === lastButton) {
+        event.preventDefault();
+        firstButton.focus();
+    }
 }
 
 async function requestLandscapeMode() {
@@ -800,6 +862,9 @@ getElement('next-turn').addEventListener('click', () => popCards());
 elements.resumeButton.addEventListener('click', resumeSavedGame);
 elements.enterLandscapeButton.addEventListener('click', requestLandscapeMode);
 elements.continuePortraitButton.addEventListener('click', dismissOrientationPrompt);
+document.addEventListener('keydown', containOrientationPromptFocus);
+portraitPromptMedia.addEventListener('change', syncOrientationPrompt);
+syncOrientationPrompt();
 
 updateResumeOption();
 
