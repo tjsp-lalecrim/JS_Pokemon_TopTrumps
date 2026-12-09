@@ -38,8 +38,8 @@ const elements = {
     continuePortraitButton: getElement('continue-portrait')
 };
 
-const portraitPromptMedia = window.matchMedia('(max-width: 768px) and (orientation: portrait)');
-let orientationPromptActive = false;
+const portraitScreen = window.matchMedia('(max-width: 768px) and (orientation: portrait)');
+let orientationDismissed = false;
 
 function focusAvailableGameControl() {
     if (!elements.continueButton.hidden) {
@@ -52,29 +52,22 @@ function focusAvailableGameControl() {
 }
 
 function syncOrientationPrompt() {
-    const wasActive = orientationPromptActive;
-    orientationPromptActive = portraitPromptMedia.matches &&
-        elements.orientationPrompt.dataset.dismissed !== 'true';
-    elements.appShell.inert = orientationPromptActive;
-
-    if (orientationPromptActive) {
-        elements.orientationPrompt.setAttribute('aria-modal', 'true');
-        if (!wasActive) elements.enterLandscapeButton.focus();
-    } else {
-        elements.orientationPrompt.removeAttribute('aria-modal');
-        if (wasActive && elements.orientationPrompt.contains(document.activeElement)) {
-            focusAvailableGameControl();
-        }
+    const dialog = elements.orientationPrompt;
+    if (portraitScreen.matches && !orientationDismissed) {
+        if (!dialog.open) dialog.showModal();
+    } else if (dialog.open) {
+        dialog.close();
+        if (document.activeElement === document.body) focusAvailableGameControl();
     }
 }
 
 function dismissOrientationPrompt() {
-    elements.orientationPrompt.dataset.dismissed = 'true';
+    orientationDismissed = true;
     syncOrientationPrompt();
 }
 
 function containOrientationPromptFocus(event) {
-    if (!orientationPromptActive) return;
+    if (!elements.orientationPrompt.open) return;
 
     if (event.key === 'Escape') {
         event.preventDefault();
@@ -901,13 +894,17 @@ getElement('next-turn').addEventListener('click', () => popCards());
 elements.resumeButton.addEventListener('click', resumeSavedGame);
 elements.enterLandscapeButton.addEventListener('click', requestLandscapeMode);
 elements.continuePortraitButton.addEventListener('click', dismissOrientationPrompt);
+elements.orientationPrompt.addEventListener('cancel', event => {
+    event.preventDefault();
+    dismissOrientationPrompt();
+});
 document.addEventListener('keydown', containOrientationPromptFocus);
-portraitPromptMedia.addEventListener('change', syncOrientationPrompt);
-syncOrientationPrompt();
+portraitScreen.addEventListener('change', syncOrientationPrompt);
 
 updateResumeOption();
+syncOrientationPrompt();
 
-const shell = document.querySelector('.app-shell');
+const shell = elements.appShell;
 const orientationPanel = elements.orientationPrompt.querySelector('.orientation-prompt-content');
 
 function fitLayout() {
@@ -930,6 +927,6 @@ new MutationObserver(fitLayout).observe(document.body, {
     childList: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ['hidden', 'open', 'class', 'data-dismissed']
+    attributeFilter: ['hidden', 'open', 'class']
 });
 fitLayout();

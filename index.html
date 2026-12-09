@@ -4,17 +4,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <link rel="stylesheet" href="style.css?v=viewport-1">
+    <link rel="stylesheet" href="style.css?v=orientation-dialog-1">
     <script src="js/PokemonCard.js" defer></script>
     <script src="js/Type.js?v=viewport-1" defer></script>
     <script src="js/Stat.js?v=attack-multiplier-1" defer></script>
     <script src="js/SavedGameStore.js" defer></script>
-    <script src="js/script.js?v=viewport-1" defer></script>
+    <script src="js/script.js?v=orientation-dialog-1" defer></script>
     <title>Pokemon Top Trumps</title>
 </head>
 
 <body>
-    <aside id="orientation-prompt" class="orientation-prompt" role="dialog" aria-labelledby="orientation-title" aria-describedby="orientation-description">
+    <dialog id="orientation-prompt" class="orientation-prompt" lang="pt-BR" aria-labelledby="orientation-title" aria-describedby="orientation-description">
         <div class="orientation-prompt-content">
             <img src="img/pokeball.png" alt="" aria-hidden="true">
             <h2 id="orientation-title">Gire o aparelho</h2>
@@ -23,7 +23,7 @@
             <button id="continue-portrait" class="orientation-dismiss" type="button">Continuar assim</button>
             <p id="orientation-status" class="orientation-status" role="status" aria-live="polite"></p>
         </div>
-    </aside>
+    </dialog>
 
     <div class="app-shell">
         <header id="header" class="header" tabindex="-1">
