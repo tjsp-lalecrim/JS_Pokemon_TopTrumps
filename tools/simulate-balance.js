@@ -5,8 +5,8 @@
 import { firstStagePack, midStagePack, lastStagePack } from '../js/CardData.js';
 import { stats, getOpponentStat, calculateBattleValue, calculateDefenseBonuses } from '../js/Stat.js';
 import { chooseOpponentStat, opponentDifficulties, getTypeHintKey } from '../js/OpponentAI.js';
+import { Game } from '../js/GameEngine.js';
 const GAMES = Number(process.argv[2]) || 2000;
-const HAND_SIZE = 15; // same as js/script.js
 
 // 1 when the chooser wins, -1 when they lose, 0 on a tie.
 function resolveRound(chooser, stat, other, bonuses) {
@@ -48,30 +48,22 @@ function dominantCards(pack, bonuses) {
     }).filter(entry => entry.rate >= 95).sort((a, b) => b.rate - a.rate);
 }
 
-// Strategies get the chooser's card, the hidden card (only its types may be
-// used, as the hint shows them) and the cards in the game.
+// Plays a whole game through the same engine as the page. Strategies get the
+// chooser's card, the hidden card's types (the hint shows them) and the cards
+// in the game.
 function playGame(pack, bonuses, yourStrategy, opponentStrategy) {
-    const deck = pack.slice();
-    for (let i = deck.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [deck[i], deck[j]] = [deck[j], deck[i]];
-    }
-    const half = Math.min(HAND_SIZE, Math.floor(deck.length / 2));
-    const you = deck.slice(0, half), opponent = deck.slice(half, half * 2);
-    const cardsInGame = pack; // as in the game, the AI considers the whole pack
-    let yourTurn = true, rounds = 0;
-    // Knockout rules: the losing card leaves the game, the winner keeps theirs;
-    // on a tie both cards leave.
-    while (you.length && opponent.length) {
+    const game = new Game({ pack, defenseBonuses: bonuses });
+    game.deal();
+    let rounds = 0;
+    while (game.drawCards()) {
         rounds++;
-        const a = you.pop(), b = opponent.pop();
-        const outcome = yourTurn
-            ? resolveRound(a, yourStrategy(a, b.types, cardsInGame), b, bonuses)
-            : -resolveRound(b, opponentStrategy(b, a.types, cardsInGame), a, bonuses);
-        if (outcome > 0) { you.unshift(a); yourTurn = true; }
-        else if (outcome < 0) { opponent.unshift(b); yourTurn = false; }
+        const { yourTurn, yourCard, opponentCard } = game;
+        game.chooseStat(yourTurn
+            ? yourStrategy(yourCard, opponentCard.types, game.getCardsInGame())
+            : opponentStrategy(opponentCard, yourCard.types, game.getCardsInGame()));
+        game.resolveRound();
     }
-    return { winner: Math.sign(you.length - opponent.length), rounds };
+    return { winner: { win: 1, loss: -1, draw: 0 }[game.outcome], rounds };
 }
 
 function matchup(pack, bonuses, yourStrategy, opponentStrategy) {
