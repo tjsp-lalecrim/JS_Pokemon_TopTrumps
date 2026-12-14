@@ -163,8 +163,18 @@ const evolutionMap = {
     Voltorb: 'Electrode', Exeggcute: 'Exeggutor', Cubone: 'Marowak',
     Koffing: 'Weezing', Rhyhorn: 'Rhydon', Horsea: 'Seadra', Goldeen: 'Seaking',
     Staryu: 'Starmie', Omanyte: 'Omastar', Kabuto: 'Kabutops',
-    Dratini: 'Dragonair', Dragonair: 'Dragonite'
+    Dratini: 'Dragonair', Dragonair: 'Dragonite',
+    Magikarp: 'Gyarados', Eevee: ['Vaporeon', 'Jolteon', 'Flareon']
 };
+
+function getEvolutions(name) {
+    return [].concat(evolutionMap[name] ?? []);
+}
+
+function canEvolveInto(fromName, toName) {
+    return fromName === toName ||
+        getEvolutions(fromName).some(next => canEvolveInto(next, toName));
+}
 
 function cancelPendingGameTimeouts() {
     gameTimeoutGeneration += 1;
@@ -221,10 +231,7 @@ function isValidSavedCard(card, inEvolutionMode) {
     if (!evolutionPack.some(base => base.name === card.baseName)) return false;
     if (card.xp > 0 && !evolutionMap[card.name]) return false;
 
-    for (let form = card.baseName; form; form = evolutionMap[form]) {
-        if (form === card.name) return true;
-    }
-    return false;
+    return canEvolveInto(card.baseName, card.name);
 }
 
 function isValidSavedGame(savedGame) {
@@ -742,8 +749,8 @@ function processEvolutionResult(winner, loser) {
 
     resetCardProgress(loser);
 
-    const evolvedName = evolutionMap[winner.name];
-    if (!evolvedName) return false;
+    const evolutions = getEvolutions(winner.name);
+    if (!evolutions.length) return false;
 
     winner.xp += 1;
     animateXpGain(winner);
@@ -753,6 +760,7 @@ function processEvolutionResult(winner, loser) {
         return false;
     }
 
+    const evolvedName = evolutions[Math.floor(Math.random() * evolutions.length)];
     const evolvedCard = cardCatalog.get(evolvedName);
     if (!evolvedCard) return false;
 

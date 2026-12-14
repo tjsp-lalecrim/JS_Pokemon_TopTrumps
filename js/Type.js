@@ -31,29 +31,19 @@ function calculateTypeMultiplier(offensiveType, defensiveType) {
 }
 
 
-function getHintByType(type) {
-    const hintChart = {
-        'Normal': ['Normal', 'Flying', 'Fairy'],
-        'Fire': ['Fire', 'Dragon'],
-        'Water': ['Water', 'Ice'],
-        'Grass': ['Grass', 'Bug', 'Poison'],
-        'Electric': ['Electric', 'Steel'],
-        'Ice': ['Water', 'Ice'],
-        'Fighting': ['Fighting', 'Ground', 'Rock'],
-        'Poison': ['Grass', 'Bug', 'Poison'],
-        'Ground': ['Fighting', 'Ground', 'Rock'],
-        'Flying': ['Normal', 'Flying', 'Fairy'],
-        'Psychic': ['Psychic', 'Ghost', 'Dark'],
-        'Bug': ['Grass', 'Bug', 'Poison'],
-        'Rock': ['Fighting', 'Ground', 'Rock'],
-        'Ghost': ['Psychic', 'Ghost', 'Dark'],
-        'Dragon': ['Fire', 'Dragon'],
-        'Dark': ['Psychic', 'Ghost', 'Dark'],
-        'Steel': ['Electric', 'Steel'],
-        'Fairy': ['Normal', 'Flying', 'Fairy'],
-    };
+// Each group only holds types that are hit, and hit others, in nearly the same way,
+// so the hint never mixes a type that a stat choice beats with one that beats it back.
+const typeHintGroups = [
+    ['Normal', 'Ice', 'Steel'],
+    ['Fire', 'Poison', 'Ghost'],
+    ['Water', 'Fighting', 'Ground'],
+    ['Grass', 'Psychic', 'Dragon'],
+    ['Electric', 'Rock', 'Dark'],
+    ['Flying', 'Bug', 'Fairy'],
+];
 
-    return hintChart[type] || [];
+function getHintByType(type) {
+    return typeHintGroups.find(group => group.includes(type)) || [];
 }
 
 const attackingTypePicker = document.getElementById('attacking-type');
