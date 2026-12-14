@@ -407,8 +407,9 @@ function updateXpDisplay() {
     [elements.yourXp, elements.opponentXp].forEach(element => element.hidden = !evolutionMode);
     if (!evolutionMode) return;
 
-    elements.yourXp.innerText = getXpLabel(yourCard);
-    elements.opponentXp.innerText = getXpLabel(opponentCard);
+    // Between rounds the current cards are cleared; keep the last label shown.
+    if (yourCard) elements.yourXp.innerText = getXpLabel(yourCard);
+    if (opponentCard) elements.opponentXp.innerText = getXpLabel(opponentCard);
 }
 
 function animateXpGain(card) {
@@ -838,7 +839,11 @@ function refreshDisplayedCard(card, isYourCard) {
         optionsElement.append(createStatButton(stat, `${idPrefix}${stat}`, card, true, false));
     });
 
-    updateXpDisplay();
+    // The evolution reveal runs after the round ended and the current cards
+    // were cleared, so label the evolved card itself.
+    if (evolutionMode) {
+        (isYourCard ? elements.yourXp : elements.opponentXp).innerText = getXpLabel(card);
+    }
 }
 
 function updateChosenStatValue(chosenStat, oldValue, newValue) {
