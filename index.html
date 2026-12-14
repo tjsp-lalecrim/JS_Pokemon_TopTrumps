@@ -8,8 +8,9 @@
     <script src="js/PokemonCard.js" defer></script>
     <script src="js/Type.js?v=viewport-1" defer></script>
     <script src="js/Stat.js?v=stat-balance-1" defer></script>
+    <script src="js/OpponentAI.js?v=opponent-ai-1" defer></script>
     <script src="js/SavedGameStore.js" defer></script>
-    <script src="js/script.js?v=stat-balance-1" defer></script>
+    <script src="js/script.js?v=opponent-ai-1" defer></script>
     <title>Pokemon Top Trumps</title>
 </head>
 
@@ -82,6 +83,14 @@
                 Continue saved game
             </button>
 
+            <fieldset class="difficulty-picker">
+                <legend>Opponent</legend>
+                <label><input type="radio" name="difficulty" value="easy"><span>Easy</span></label>
+                <label><input type="radio" name="difficulty" value="normal" checked><span>Normal</span></label>
+                <label><input type="radio" name="difficulty" value="hard"><span>Hard</span></label>
+                <p id="difficulty-description" class="difficulty-description" aria-live="polite"></p>
+            </fieldset>
+
             <h2 class="menu-heading">Choose a pack</h2>
             <div class="packs">
                 <button type="button" id="first-stage-pack" class="pokemon-pack">
@@ -115,6 +124,7 @@
                             <li>Type multipliers apply to Attack and Special Attack, and to HP or Speed when you choose them. Against a Pokémon with two types the multipliers stack; a Pokémon with two types attacks with its better one.</li>
                             <li>The higher value wins. The winner puts both cards at the bottom of their deck and chooses the next stat.</li>
                             <li>On a tie, each card goes back to the bottom of its owner's deck. The same player chooses again.</li>
+                            <li>The opponent only sees the type hint of your card, just like you see theirs. Pick its level before choosing a pack.</li>
                             <li>In Evolution Mode, every two wins evolve a card, including into a third stage. A loss resets its XP and form.</li>
                         </ol>
                     </div>

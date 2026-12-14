@@ -5,7 +5,7 @@
 const { loadRules } = require('../tests/helpers/loadRules');
 
 const rules = loadRules();
-const { stats, getOpponentStat, getHighestStat, calculateBattleValue, calculateDefenseBonuses } = rules;
+const { stats, getOpponentStat, calculateBattleValue, calculateDefenseBonuses, chooseOpponentStat, opponentDifficulties, getTypeHintKey } = rules;
 const GAMES = Number(process.argv[2]) || 2000;
 const ROUND_CAP = 5000;
 
@@ -49,6 +49,8 @@ function dominantCards(pack, bonuses) {
     }).filter(entry => entry.rate >= 95).sort((a, b) => b.rate - a.rate);
 }
 
+// Strategies get the chooser's card, the hidden card (only its types may be
+// used, as the hint shows them) and the cards in the game.
 function playGame(pack, bonuses, yourStrategy, opponentStrategy) {
     const deck = pack.slice();
     for (let i = deck.length - 1; i > 0; i--) {
@@ -57,13 +59,14 @@ function playGame(pack, bonuses, yourStrategy, opponentStrategy) {
     }
     const half = Math.floor(deck.length / 2);
     const you = deck.slice(0, half), opponent = deck.slice(half, half * 2);
+    const cardsInGame = [...you, ...opponent];
     let yourTurn = true, rounds = 0;
     while (you.length && opponent.length) {
         if (++rounds > ROUND_CAP) return { winner: 0, rounds };
         const a = you.pop(), b = opponent.pop();
         const outcome = yourTurn
-            ? resolveRound(a, yourStrategy(a), b, bonuses)
-            : -resolveRound(b, opponentStrategy(b), a, bonuses);
+            ? resolveRound(a, yourStrategy(a, b.types, cardsInGame), b, bonuses)
+            : -resolveRound(b, opponentStrategy(b, a.types, cardsInGame), a, bonuses);
         if (outcome > 0) { you.unshift(a, b); yourTurn = true; }
         else if (outcome < 0) { opponent.unshift(a, b); yourTurn = false; }
         else { you.unshift(a); opponent.unshift(b); }
@@ -89,17 +92,35 @@ function matchup(pack, bonuses, yourStrategy, opponentStrategy) {
     };
 }
 
+// The player's side uses the same levels as the opponent: "easy" is a player who
+// always takes the highest number, "hard" one who reads the type hint.
+// Choices are cached: the cards in a pack are fixed, so the answer only depends
+// on the chooser's card and the hint.
+function levelStrategy(difficulty, bonuses) {
+    const cache = new Map();
+    return (card, hiddenCardTypes, cardsInGame) => {
+        const key = `${card.name}|${difficulty === 'hard' ? getTypeHintKey(hiddenCardTypes) : ''}`;
+        if (!cache.has(key)) {
+            cache.set(key, chooseOpponentStat(card, { difficulty, hiddenCardTypes, cardsInGame, defenseBonuses: bonuses }));
+        }
+        return cache.get(key);
+    };
+}
+
 const packs = { First: rules.firstStagePack, Mid: rules.midStagePack, Last: rules.lastStagePack };
 for (const [name, pack] of Object.entries(packs)) {
     const bonuses = calculateDefenseBonuses(pack);
-    const highest = card => getHighestStat(card);
-    const smartChoice = new Map(pack.map(card => [card, bestStatAgainstPack(card, pack, bonuses)]));
-    const smart = card => smartChoice.get(card);
     console.log(`\n== ${name} Stage (${pack.length} cards) · defense bonus ${JSON.stringify(bonuses)}`);
     console.log('Chooser win rate by stat (%):', JSON.stringify(statWinRates(pack, bonuses)));
     const dominant = dominantCards(pack, bonuses);
     console.log(`Cards winning ≥95% with their best stat (${dominant.length}):`,
         dominant.map(entry => `${entry.name} ${entry.stat} ${entry.rate}%`).join(', ') || 'none');
-    console.log('Highest-stat vs highest-stat:', JSON.stringify(matchup(pack, bonuses, highest, highest)));
-    console.log('Matchup-aware vs highest-stat:', JSON.stringify(matchup(pack, bonuses, smart, highest)));
+    console.log('Player win rate (%) · rows: player plays like · columns: opponent level');
+    for (const player of opponentDifficulties) {
+        const row = opponentDifficulties.map(level => {
+            const result = matchup(pack, bonuses, levelStrategy(player, bonuses), levelStrategy(level, bonuses));
+            return `${level} ${result.win} (median ${result.medianRounds} rounds)`;
+        });
+        console.log(`  ${player.padEnd(6)} → ${row.join(' · ')}`);
+    }
 }
