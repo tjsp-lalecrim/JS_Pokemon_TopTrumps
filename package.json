@@ -1,0 +1,7 @@
+{
+  "name": "pokemon-top-trumps",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/SavedGameStore.test.js"
+  }
+}

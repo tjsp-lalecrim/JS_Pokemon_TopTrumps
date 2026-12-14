@@ -38,8 +38,8 @@ const elements = {
     continuePortraitButton: getElement('continue-portrait')
 };
 
-const portraitPromptMedia = window.matchMedia('(max-width: 768px) and (orientation: portrait)');
-let orientationPromptActive = false;
+const portraitScreen = window.matchMedia('(max-width: 768px) and (orientation: portrait)');
+let orientationDismissed = false;
 
 function focusAvailableGameControl() {
     if (!elements.continueButton.hidden) {
@@ -52,29 +52,22 @@ function focusAvailableGameControl() {
 }
 
 function syncOrientationPrompt() {
-    const wasActive = orientationPromptActive;
-    orientationPromptActive = portraitPromptMedia.matches &&
-        elements.orientationPrompt.dataset.dismissed !== 'true';
-    elements.appShell.inert = orientationPromptActive;
-
-    if (orientationPromptActive) {
-        elements.orientationPrompt.setAttribute('aria-modal', 'true');
-        if (!wasActive) elements.enterLandscapeButton.focus();
-    } else {
-        elements.orientationPrompt.removeAttribute('aria-modal');
-        if (wasActive && elements.orientationPrompt.contains(document.activeElement)) {
-            focusAvailableGameControl();
-        }
+    const dialog = elements.orientationPrompt;
+    if (portraitScreen.matches && !orientationDismissed) {
+        if (!dialog.open) dialog.showModal();
+    } else if (dialog.open) {
+        dialog.close();
+        if (document.activeElement === document.body) focusAvailableGameControl();
     }
 }
 
 function dismissOrientationPrompt() {
-    elements.orientationPrompt.dataset.dismissed = 'true';
+    orientationDismissed = true;
     syncOrientationPrompt();
 }
 
 function containOrientationPromptFocus(event) {
-    if (!orientationPromptActive) return;
+    if (!elements.orientationPrompt.open) return;
 
     if (event.key === 'Escape') {
         event.preventDefault();
@@ -141,6 +134,9 @@ let opponentValueWithMultiplier = 0;
 let yourTurn = true;
 let roundResolving = false;
 let evolutionMode = false;
+let gameTimeoutGeneration = 0;
+const pendingGameTimeouts = new Set();
+let roundPhase = 'idle';
 
 const EVOLUTION_XP = 2;
 const OPPONENT_THINKING_DELAY = 600;
@@ -170,6 +166,22 @@ const evolutionMap = {
     Dratini: 'Dragonair', Dragonair: 'Dragonite'
 };
 
+function cancelPendingGameTimeouts() {
+    gameTimeoutGeneration += 1;
+    pendingGameTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
+    pendingGameTimeouts.clear();
+}
+
+function scheduleGameTimeout(callback, delay) {
+    const generation = gameTimeoutGeneration;
+    const timeoutId = setTimeout(() => {
+        pendingGameTimeouts.delete(timeoutId);
+        if (generation !== gameTimeoutGeneration) return;
+        callback();
+    }, delay);
+    pendingGameTimeouts.add(timeoutId);
+}
+
 const cardCatalog = new Map(allCards.map(card => [card.name, card]));
 const evolutionPack = firstStagePack.filter(card => evolutionMap[card.name]);
 
@@ -190,11 +202,7 @@ function createPlayableCard(card) {
 }
 
 function serializeCard(card) {
-    return {
-        name: card.name,
-        baseName: card.baseName,
-        xp: card.xp
-    };
+    return SavedGameStore.serializeCard(card);
 }
 
 function restoreCard(savedCard) {
@@ -223,21 +231,30 @@ function isValidSavedGame(savedGame) {
     const isValidDeck = deck => Array.isArray(deck) && deck.length > 0 &&
         deck.every(card => isValidSavedCard(card, savedGame.evolutionMode));
 
-    return savedGame?.version === 1 &&
+    if (!(savedGame?.version === 1 &&
         typeof savedGame.yourTurn === 'boolean' &&
         typeof savedGame.evolutionMode === 'boolean' &&
         isValidDeck(savedGame.yourDeck) &&
-        isValidDeck(savedGame.opponentDeck);
+        isValidDeck(savedGame.opponentDeck))) {
+        return false;
+    }
+
+    if (savedGame.roundPhase !== undefined &&
+        !['idle', 'revealing', 'resolved'].includes(savedGame.roundPhase)) {
+        return false;
+    }
+
+    const hasYourCard = savedGame.yourCard != null;
+    const hasOpponentCard = savedGame.opponentCard != null;
+    if (hasYourCard !== hasOpponentCard) return false;
+    if (!hasYourCard) return true;
+
+    return isValidSavedCard(savedGame.yourCard, savedGame.evolutionMode) &&
+        isValidSavedCard(savedGame.opponentCard, savedGame.evolutionMode);
 }
 
 function readSavedGame() {
-    try {
-        const savedGame = JSON.parse(localStorage.getItem(SAVED_GAME_KEY));
-        return isValidSavedGame(savedGame) ? savedGame : null;
-    } catch (error) {
-        console.warn('The saved game could not be read.', error);
-        return null;
-    }
+    return SavedGameStore.read(localStorage, SAVED_GAME_KEY, isValidSavedGame);
 }
 
 function updateResumeOption() {
@@ -245,27 +262,20 @@ function updateResumeOption() {
 }
 
 function saveGame() {
-    const savedGame = {
-        version: 1,
+    const savedGame = SavedGameStore.createSavedGame({
         yourDeck: yourDeck.map(serializeCard),
         opponentDeck: opponentDeck.map(serializeCard),
         yourTurn,
-        evolutionMode
-    };
-
-    try {
-        localStorage.setItem(SAVED_GAME_KEY, JSON.stringify(savedGame));
-    } catch (error) {
-        console.warn('The game could not be saved.', error);
-    }
+        evolutionMode,
+        yourCard,
+        opponentCard,
+        roundPhase
+    });
+    SavedGameStore.write(localStorage, SAVED_GAME_KEY, savedGame);
 }
 
 function clearSavedGame() {
-    try {
-        localStorage.removeItem(SAVED_GAME_KEY);
-    } catch (error) {
-        console.warn('The saved game could not be removed.', error);
-    }
+    SavedGameStore.remove(localStorage, SAVED_GAME_KEY);
     elements.resumeButton.hidden = true;
 }
 
@@ -280,16 +290,24 @@ function resumeSavedGame() {
     opponentDeck = savedGame.opponentDeck.map(restoreCard);
     yourTurn = savedGame.yourTurn;
     evolutionMode = savedGame.evolutionMode;
-    yourCard = null;
-    opponentCard = null;
+    roundResolving = false;
+    roundPhase = 'idle';
 
     hideElements('.menu', 'header');
     showElement('table');
-    popCards();
+
+    if (savedGame.yourCard != null && savedGame.opponentCard != null) {
+        yourCard = restoreCard(savedGame.yourCard);
+        opponentCard = restoreCard(savedGame.opponentCard);
+        mountCurrentRound();
+    } else {
+        popCards();
+    }
 }
 
 // Game Initialization
 function startGame() {
+    cancelPendingGameTimeouts();
     hideElements('.menu','header');
     showElement('table');
     resetVariables();
@@ -309,6 +327,7 @@ function resetVariables() {
     yourValueWithMultiplier = 0;
     opponentValueWithMultiplier = 0;
     yourTurn = true;
+    roundPhase = 'idle';
 }
 
 // Deck Handling
@@ -328,6 +347,7 @@ function mountDecks() {
 }
 
 function popCards() {
+    cancelPendingGameTimeouts();
     if (yourDeck.length === 0 || opponentDeck.length === 0) {
         return handleGameOver();
     }
@@ -335,7 +355,12 @@ function popCards() {
     updateDecksLength();
     yourCard = yourDeck.pop();
     opponentCard = opponentDeck.pop();
+    mountCurrentRound();
+}
+
+function mountCurrentRound() {
     roundResolving = false;
+    roundPhase = 'idle';
 
     hideContinueButton();
     resetLog();
@@ -345,10 +370,10 @@ function popCards() {
     updateStatsButtons();
     updateXpDisplay();
     updateTurnMessage(yourTurn ? 'human' : 'opponent');
-    //addLog(yourTurn ? 'Your turn' : 'Opponent turn');
+    saveGame();
 
     if (!yourTurn) {
-        setTimeout(opponentChooseStat, OPPONENT_THINKING_DELAY);
+        scheduleGameTimeout(opponentChooseStat, OPPONENT_THINKING_DELAY);
     }
 }
 
@@ -530,8 +555,10 @@ function createStatButton(stat, id, card, showStatValue, isClickable) {
 function chooseStat(e) {
     if (!yourTurn || roundResolving) return;
     roundResolving = true;
+    roundPhase = 'revealing';
     yourStat = e.currentTarget.id;
     opponentStat = getOpponentStat(yourStat);
+    saveGame();
 
     disableYourButtons();
     revealCard(() => {
@@ -543,9 +570,11 @@ function chooseStat(e) {
 function opponentChooseStat() {
     if (yourTurn || roundResolving) return;
     roundResolving = true;
+    roundPhase = 'revealing';
     opponentStat = getHighestStat(opponentCard);
     if (!stats.includes(opponentStat)) opponentStat = 'HP';
     yourStat = getOpponentStat(opponentStat);
+    saveGame();
 
     revealCard(() => {
         highlightStats();
@@ -565,7 +594,7 @@ function revealCard(onRevealed) {
 
     hiddenCardElement.classList.add('card-flipping');
 
-    setTimeout(() => {
+    scheduleGameTimeout(() => {
         if (yourTurn) {
             elements.opponentImg.src = `img/pokemons/${opponentCard.name}.png`;
             elements.opponentName.innerText = opponentCard.name;
@@ -578,7 +607,7 @@ function revealCard(onRevealed) {
         revealStats();
     }, halfFlipDuration);
 
-    setTimeout(() => {
+    scheduleGameTimeout(() => {
         hiddenCardElement.classList.remove('card-flipping');
         if (typeof onRevealed === 'function') onRevealed();
     }, halfFlipDuration * 2);
@@ -681,6 +710,9 @@ function addCurrentCardsToWinner() {
     }
 
     updateDecksLength();
+    yourCard = null;
+    opponentCard = null;
+    roundPhase = 'idle';
     if (yourDeck.length && opponentDeck.length) {
         saveGame();
     } else {
@@ -688,7 +720,7 @@ function addCurrentCardsToWinner() {
     }
 
     if (evolutionAnimating) {
-        setTimeout(showContinueButton, 2200);
+        scheduleGameTimeout(showContinueButton, 2200);
     } else {
         showContinueButton();
     }
@@ -734,13 +766,13 @@ function playEvolutionAnimation(card, previousName) {
     banner.innerText = `${previousName} is evolving...`;
     cardElement.classList.add('evolving');
 
-    setTimeout(() => {
+    scheduleGameTimeout(() => {
         refreshDisplayedCard(card, isYourCard);
         banner.innerText = `${card.name}!`;
         cardElement.classList.add('evolution-revealed');
     }, 700);
 
-    setTimeout(() => {
+    scheduleGameTimeout(() => {
         cardElement.classList.remove('evolving', 'evolution-revealed');
         banner.innerText = '';
     }, 2100);
@@ -862,13 +894,17 @@ getElement('next-turn').addEventListener('click', () => popCards());
 elements.resumeButton.addEventListener('click', resumeSavedGame);
 elements.enterLandscapeButton.addEventListener('click', requestLandscapeMode);
 elements.continuePortraitButton.addEventListener('click', dismissOrientationPrompt);
+elements.orientationPrompt.addEventListener('cancel', event => {
+    event.preventDefault();
+    dismissOrientationPrompt();
+});
 document.addEventListener('keydown', containOrientationPromptFocus);
-portraitPromptMedia.addEventListener('change', syncOrientationPrompt);
-syncOrientationPrompt();
+portraitScreen.addEventListener('change', syncOrientationPrompt);
 
 updateResumeOption();
+syncOrientationPrompt();
 
-const shell = document.querySelector('.app-shell');
+const shell = elements.appShell;
 const orientationPanel = elements.orientationPrompt.querySelector('.orientation-prompt-content');
 
 function fitLayout() {
@@ -891,6 +927,6 @@ new MutationObserver(fitLayout).observe(document.body, {
     childList: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ['hidden', 'open', 'class', 'data-dismissed']
+    attributeFilter: ['hidden', 'open', 'class']
 });
 fitLayout();
