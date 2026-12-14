@@ -148,41 +148,6 @@ const difficultyDescriptions = {
     normal: 'Plays the stat that wins most often in this pack.',
     hard: 'Also reads the type hint of your card, like you can.'
 };
-const evolutionMap = {
-    Bulbasaur: 'Ivysaur', Charmander: 'Charmeleon', Squirtle: 'Wartortle',
-    Ivysaur: 'Venusaur', Charmeleon: 'Charizard', Wartortle: 'Blastoise',
-    Pidgey: 'Pidgeotto', Rattata: 'Raticate', Spearow: 'Fearow', Ekans: 'Arbok',
-    Pidgeotto: 'Pidgeot',
-    Pikachu: 'Raichu', Sandshrew: 'Sandslash', 'Nidoran F': 'Nidorina',
-    'Nidoran M': 'Nidorino', Clefairy: 'Clefable', Vulpix: 'Ninetales',
-    Nidorina: 'Nidoqueen', Nidorino: 'Nidoking',
-    Jigglypuff: 'Wigglytuff', Zubat: 'Golbat', Oddish: 'Gloom', Paras: 'Parasect',
-    Gloom: 'Vileplume',
-    Venonat: 'Venomoth', Diglett: 'Dugtrio', Meowth: 'Persian', Psyduck: 'Golduck',
-    Mankey: 'Primeape', Growlithe: 'Arcanine', Poliwag: 'Poliwhirl', Abra: 'Kadabra',
-    Machop: 'Machoke', Bellsprout: 'Weepinbell', Tentacool: 'Tentacruel',
-    Poliwhirl: 'Poliwrath', Kadabra: 'Alakazam', Machoke: 'Machamp',
-    Weepinbell: 'Victreebel',
-    Geodude: 'Graveler', Ponyta: 'Rapidash', Slowpoke: 'Slowbro',
-    Magnemite: 'Magneton', Doduo: 'Dodrio', Seel: 'Dewgong', Grimer: 'Muk',
-    Shellder: 'Cloyster', Gastly: 'Haunter', Haunter: 'Gengar',
-    Graveler: 'Golem', Drowzee: 'Hypno', Krabby: 'Kingler',
-    Voltorb: 'Electrode', Exeggcute: 'Exeggutor', Cubone: 'Marowak',
-    Koffing: 'Weezing', Rhyhorn: 'Rhydon', Horsea: 'Seadra', Goldeen: 'Seaking',
-    Staryu: 'Starmie', Omanyte: 'Omastar', Kabuto: 'Kabutops',
-    Dratini: 'Dragonair', Dragonair: 'Dragonite',
-    Magikarp: 'Gyarados', Eevee: ['Vaporeon', 'Jolteon', 'Flareon']
-};
-
-function getEvolutions(name) {
-    return [].concat(evolutionMap[name] ?? []);
-}
-
-function canEvolveInto(fromName, toName) {
-    return fromName === toName ||
-        getEvolutions(fromName).some(next => canEvolveInto(next, toName));
-}
-
 function cancelPendingGameTimeouts() {
     gameTimeoutGeneration += 1;
     pendingGameTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
@@ -198,9 +163,6 @@ function scheduleGameTimeout(callback, delay) {
     }, delay);
     pendingGameTimeouts.add(timeoutId);
 }
-
-const cardCatalog = new Map(allCards.map(card => [card.name, card]));
-const evolutionPack = firstStagePack.filter(card => evolutionMap[card.name]);
 
 function copyCardStats(target, source) {
     ['name', 'type', 'types', 'hp', 'attack', 'defense', 'specialAttack', 'specialDefense', 'speed']
