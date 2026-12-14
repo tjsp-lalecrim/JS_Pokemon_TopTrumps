@@ -19,15 +19,21 @@ const typeChart = {
     'Fairy': { 'Normal': 1.0, 'Fire': 0.5, 'Water': 1.0, 'Grass': 1.0, 'Electric': 1.0, 'Ice': 1.0, 'Fighting': 2.0, 'Poison': 0.5, 'Ground': 1.0, 'Flying': 1.0, 'Psychic': 1.0, 'Bug': 1.0, 'Rock': 1.0, 'Ghost': 1.0, 'Dragon': 2.0, 'Dark': 2.0, 'Steel': 0.5, 'Fairy': 1.0 },
 };
 
-function calculateTypeMultiplier(offensiveType, defensiveType) {
-    if (!offensiveType || !defensiveType) {
-        const missingType = !offensiveType ? 'offensiveType' : 'defensiveType';
+// Each side can be one type or an array of two. Against two defending types the
+// multipliers stack (2 × 2 = 4, 2 × 0.5 = 1). An attacker with two types uses the
+// better of them, like picking its strongest move.
+function calculateTypeMultiplier(offensiveTypes, defensiveTypes) {
+    const attackers = [].concat(offensiveTypes ?? []).filter(Boolean);
+    const defenders = [].concat(defensiveTypes ?? []).filter(Boolean);
+    if (!attackers.length || !defenders.length) {
+        const missingType = !attackers.length ? 'offensiveType' : 'defensiveType';
         console.error(`Missing ${missingType}`);
         return 1;
     }
 
-    const multiplier = typeChart[offensiveType]?.[defensiveType] ?? 1;
-    return multiplier;
+    return Math.max(...attackers.map(attacker =>
+        defenders.reduce((product, defender) => product * (typeChart[attacker]?.[defender] ?? 1), 1)
+    ));
 }
 
 
@@ -44,6 +50,18 @@ const typeHintGroups = [
 
 function getHintByType(type) {
     return typeHintGroups.find(group => group.includes(type)) || [];
+}
+
+// Hint for a hidden card: one group per type, e.g. "Fire, Poison or Ghost + Flying, Bug or Fairy".
+function getTypeHint(types) {
+    const groups = [...new Set([].concat(types).map(type => getHintByType(type)))];
+    return groups
+        .map(group => group.length > 1 ? `${group.slice(0, -1).join(', ')} or ${group.at(-1)}` : group.join(''))
+        .join(' + ');
+}
+
+function formatTypes(types) {
+    return [].concat(types).join(' / ');
 }
 
 const attackingTypePicker = document.getElementById('attacking-type');

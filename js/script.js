@@ -196,13 +196,13 @@ const cardCatalog = new Map(allCards.map(card => [card.name, card]));
 const evolutionPack = firstStagePack.filter(card => evolutionMap[card.name]);
 
 function copyCardStats(target, source) {
-    ['name', 'type', 'hp', 'attack', 'defense', 'specialAttack', 'specialDefense', 'speed']
+    ['name', 'type', 'types', 'hp', 'attack', 'defense', 'specialAttack', 'specialDefense', 'speed']
         .forEach(property => target[property] = source[property]);
 }
 
 function createPlayableCard(card) {
     const playableCard = new PokemonCard(
-        card.name, card.type, card.hp, card.attack, card.defense,
+        card.name, card.types, card.hp, card.attack, card.defense,
         card.specialAttack, card.specialDefense, card.speed
     );
     playableCard.baseName = card.name;
@@ -509,28 +509,35 @@ function updateImgs() {
     }
 }
 
+function renderTypeIcons(container, card) {
+    container.replaceChildren(...card.types.map(type => {
+        const icon = document.createElement('img');
+        icon.src = `img/types/${type.toLowerCase()}.png`;
+        icon.alt = '';
+        return icon;
+    }));
+}
+
 function updateNameAndType() {
     let typeHint;
 
-    elements.yourType.src = `img/types/${yourCard.type}.png`.toLowerCase();
-    elements.yourType.alt = `${yourCard.type} Type`;
-    elements.opponentType.src = `img/types/${opponentCard.type}.png`.toLowerCase();
-    elements.opponentType.alt = `${opponentCard.type} Type`;
+    renderTypeIcons(elements.yourType, yourCard);
+    renderTypeIcons(elements.opponentType, opponentCard);
 
     if (yourTurn) {
-        typeHint = getHintByType(opponentCard.type).join(' or ');
+        typeHint = getTypeHint(opponentCard.types);
 
         elements.yourName.innerText = yourCard.name;
-        elements.yourTypeName.innerText = yourCard.type;
+        elements.yourTypeName.innerText = formatTypes(yourCard.types);
         elements.opponentName.innerText = '???';
         elements.opponentTypeName.innerText = typeHint;
     } else {
-        typeHint = getHintByType(yourCard.type).join(' or ');
+        typeHint = getTypeHint(yourCard.types);
 
         elements.yourName.innerText = '???';
         elements.yourTypeName.innerText = typeHint;
         elements.opponentName.innerText = opponentCard.name;
-        elements.opponentTypeName.innerText = opponentCard.type;
+        elements.opponentTypeName.innerText = formatTypes(opponentCard.types);
     }
 }
 
@@ -634,7 +641,7 @@ function revealCard(onRevealed) {
 function revealStats() {
     if (yourTurn) {
         elements.opponentOptions.innerHTML = '';
-        elements.opponentTypeName.innerText = opponentCard.type;
+        elements.opponentTypeName.innerText = formatTypes(opponentCard.types);
 
         stats.forEach(stat => {
             const opponentStat = createStatButton(stat, `opp-${stat}`, opponentCard, true, false);
@@ -642,7 +649,7 @@ function revealStats() {
         });
     } else {
         elements.yourOptions.innerHTML = '';
-        elements.yourTypeName.innerText = yourCard.type;
+        elements.yourTypeName.innerText = formatTypes(yourCard.types);
 
         stats.forEach(stat => {
             const yourStat = createStatButton(stat, `${stat}`, yourCard, true, false);
@@ -700,7 +707,7 @@ function updateCompareStatsLog(yourBattle, opponentBattle) {
         [opponentBattle, opponentCard, yourCard, opponentStat]
     ].forEach(([battle, card, otherCard, stat]) => {
         if (battle.source === 'type') {
-            addLog(`${card.type} vs. ${otherCard.type} · ${formatStatLabel(stat)} ×${battle.multiplier}`);
+            addLog(`${formatTypes(card.types)} vs. ${formatTypes(otherCard.types)} · ${formatStatLabel(stat)} ×${battle.multiplier}`);
         } else if (battle.source === 'defense') {
             addLog(`Pack balance · ${formatStatLabel(stat)} ×${battle.multiplier}`);
         }
@@ -807,9 +814,8 @@ function refreshDisplayedCard(card, isYourCard) {
 
     getElement(isYourCard ? 'your-current-card' : 'opponent-current-card').dataset.type = card.type;
     nameElement.innerText = card.name;
-    typeElement.src = `img/types/${card.type}.png`.toLowerCase();
-    typeElement.alt = `${card.type} Type`;
-    typeNameElement.innerText = card.type;
+    renderTypeIcons(typeElement, card);
+    typeNameElement.innerText = formatTypes(card.types);
     imageElement.src = `img/pokemons/${card.name}.png`;
     optionsElement.innerHTML = '';
 
