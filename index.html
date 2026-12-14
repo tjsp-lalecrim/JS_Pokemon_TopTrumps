@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <link rel="stylesheet" href="style.css?v=orientation-dialog-1">
+    <link rel="stylesheet" href="style.css?v=game-look-1">
     <script type="module" src="js/script.js?v=es-modules-1"></script>
     <title>Pokemon Top Trumps</title>
 </head>
@@ -23,7 +23,7 @@
 
     <div class="app-shell">
         <header id="header" class="header" tabindex="-1">
-            <h1>Pokémon Top Trumps</h1>
+            <h1 class="logo"><span class="logo-kicker">Pokémon</span> <span class="logo-title">Top Trumps</span></h1>
         </header>
 
         <section id="table" class="table" aria-label="Game board" hidden>
@@ -90,18 +90,22 @@
             <div class="packs">
                 <button type="button" id="first-stage-pack" class="pokemon-pack">
                     <img src="img/pokemons/Charmander.png" alt="">
+                    <span class="pack-tier" aria-hidden="true">I</span>
                     <span>First Stage Pack</span>
                 </button>
                 <button type="button" id="mid-stage-pack" class="pokemon-pack">
                     <img src="img/pokemons/Charmeleon.png" alt="">
+                    <span class="pack-tier" aria-hidden="true">II</span>
                     <span>Mid Stage Pack</span>
                 </button>
                 <button type="button" id="last-stage-pack" class="pokemon-pack">
                     <img src="img/pokemons/Charizard.png" alt="">
+                    <span class="pack-tier" aria-hidden="true">III</span>
                     <span>Last Stage Pack</span>
                 </button>
                 <button type="button" id="evolution-mode" class="pokemon-pack evolution-pack">
                     <img src="img/pokemons/Ivysaur.png" alt="">
+                    <span class="pack-tier" aria-hidden="true">XP</span>
                     <span>Evolution Mode</span>
                     <small>Win, gain XP and evolve</small>
                 </button>
