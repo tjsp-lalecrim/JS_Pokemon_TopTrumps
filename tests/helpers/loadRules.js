@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const RULE_FILES = ['PokemonCard.js', 'Type.js', 'Stat.js', 'OpponentAI.js'];
+const RULE_FILES = ['PokemonCard.js', 'CardData.js', 'Type.js', 'Stat.js', 'OpponentAI.js'];
 
 function loadRules(repoRoot = path.join(__dirname, '..', '..')) {
     const element = {
