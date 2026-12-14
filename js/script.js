@@ -128,7 +128,7 @@ let yourStat = '';
 let opponentStat = '';
 let yourValue = 0;
 let opponentValue = 0;
-let typeMultiplier = 1;
+let defenseBonuses = {};
 let yourValueWithMultiplier = 0;
 let opponentValueWithMultiplier = 0;
 let yourTurn = true;
@@ -299,10 +299,21 @@ function resumeSavedGame() {
     if (savedGame.yourCard != null && savedGame.opponentCard != null) {
         yourCard = restoreCard(savedGame.yourCard);
         opponentCard = restoreCard(savedGame.opponentCard);
+        updateDefenseBonuses();
         mountCurrentRound();
     } else {
+        updateDefenseBonuses();
         popCards();
     }
+}
+
+// Defense bonuses depend on the cards in the game. In Evolution Mode the cards
+// change stage during play, so the whole catalog is used instead.
+function updateDefenseBonuses() {
+    const cardsInPlay = evolutionMode
+        ? allCards
+        : [...yourDeck, ...opponentDeck, yourCard, opponentCard].filter(Boolean);
+    defenseBonuses = calculateDefenseBonuses(cardsInPlay);
 }
 
 // Game Initialization
@@ -323,7 +334,6 @@ function resetVariables() {
     opponentStat = '';
     yourValue = 0;
     opponentValue = 0;
-    typeMultiplier = 1;
     yourValueWithMultiplier = 0;
     opponentValueWithMultiplier = 0;
     yourTurn = true;
@@ -341,6 +351,7 @@ function mountDecks() {
     const deckLength = Math.floor(shuffledCards.length / 2);
     yourDeck = shuffledCards.slice(0, deckLength);
     opponentDeck = shuffledCards.slice(deckLength, deckLength * 2);
+    updateDefenseBonuses();
 
     saveGame();
     popCards();
@@ -640,27 +651,21 @@ function highlightStats() {
 }
 
 function compareStats() {
-    yourValue = getStatValue(yourCard, yourStat);
-    opponentValue = getStatValue(opponentCard, opponentStat);
-    yourValueWithMultiplier = yourValue;
-    opponentValueWithMultiplier = opponentValue;
-    typeMultiplier = 1;
+    const yourBattle = calculateBattleValue(yourCard, yourStat, opponentCard, yourTurn, defenseBonuses);
+    const opponentBattle = calculateBattleValue(opponentCard, opponentStat, yourCard, !yourTurn, defenseBonuses);
+    yourValue = yourBattle.baseValue;
+    opponentValue = opponentBattle.baseValue;
+    yourValueWithMultiplier = yourBattle.value;
+    opponentValueWithMultiplier = opponentBattle.value;
 
-    if (['Attack', 'SpecialAttack'].includes(yourStat)) {
-        typeMultiplier = calculateTypeMultiplier(yourCard.type, opponentCard.type);
-        yourValueWithMultiplier = calculateStatMultiplier(yourCard, opponentCard, yourStat);
-        updateChosenStatValue(yourStat, yourValue, yourValueWithMultiplier);
-    } else if (['Attack', 'SpecialAttack'].includes(opponentStat)) {
-        typeMultiplier = calculateTypeMultiplier(opponentCard.type, yourCard.type);
-        opponentValueWithMultiplier = calculateStatMultiplier(opponentCard, yourCard, opponentStat);
-        updateChosenStatValue(`opp-${opponentStat}`, opponentValue, opponentValueWithMultiplier);
-    }
+    updateChosenStatValue(yourStat, yourValue, yourValueWithMultiplier);
+    updateChosenStatValue(`opp-${opponentStat}`, opponentValue, opponentValueWithMultiplier);
 
-    updateCompareStatsLog();
+    updateCompareStatsLog(yourBattle, opponentBattle);
     applyCardsAnimations();
 }
 
-function updateCompareStatsLog() {
+function updateCompareStatsLog(yourBattle, opponentBattle) {
     if (yourValueWithMultiplier > opponentValueWithMultiplier) {
         addLog('You won the round', 'win');
     } else if (yourValueWithMultiplier < opponentValueWithMultiplier) {
@@ -676,21 +681,27 @@ function updateCompareStatsLog() {
         const score = document.createElement('strong');
         label.textContent = owner;
         score.textContent = value;
-        side.append(label, score, stat.replace(/([a-z])([A-Z])/g, '$1 $2'));
+        side.append(label, score, formatStatLabel(stat));
         comparison.append(side);
     }
     addScore('You', yourStat, yourValueWithMultiplier);
     addScore('Opponent', opponentStat, opponentValueWithMultiplier);
 
-    // compare types
-    const yourAttackIsCompared = ['Attack', 'SpecialAttack'].includes(yourStat);
-    const attackCard = yourAttackIsCompared ? yourCard : opponentCard;
-    const defenseCard = yourAttackIsCompared ? opponentCard : yourCard;
-    const attackStat = yourAttackIsCompared ? yourStat : opponentStat;
-    if (typeMultiplier !== 1) {
-        const statLabel = attackStat.replace(/([a-z])([A-Z])/g, '$1 $2');
-        addLog(`${attackCard.type} vs. ${defenseCard.type} · ${statLabel} ×${typeMultiplier}`);
-    }
+    // explain every multiplier that changed a value
+    [
+        [yourBattle, yourCard, opponentCard, yourStat],
+        [opponentBattle, opponentCard, yourCard, opponentStat]
+    ].forEach(([battle, card, otherCard, stat]) => {
+        if (battle.source === 'type') {
+            addLog(`${card.type} vs. ${otherCard.type} · ${formatStatLabel(stat)} ×${battle.multiplier}`);
+        } else if (battle.source === 'defense') {
+            addLog(`Pack balance · ${formatStatLabel(stat)} ×${battle.multiplier}`);
+        }
+    });
+}
+
+function formatStatLabel(stat) {
+    return stat.replace(/([a-z])([A-Z])/g, '$1 $2');
 }
 
 function addCurrentCardsToWinner() {
