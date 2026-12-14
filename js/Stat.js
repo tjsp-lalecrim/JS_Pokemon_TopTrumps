@@ -37,7 +37,7 @@ function calculateDefenseBonuses(cards) {
         for (const attacker of cards) {
             for (const defender of cards) {
                 if (attacker === defender) continue;
-                const multiplier = calculateTypeMultiplier(attacker.type, defender.type);
+                const multiplier = calculateTypeMultiplier(attacker.types, defender.types);
                 matchups.push([
                     Math.trunc(getStatValue(attacker, offensiveStat) * multiplier),
                     getStatValue(defender, defensiveStat)
@@ -79,7 +79,7 @@ function calculateBattleValue(card, stat, opponentCard, isChooser, defenseBonuse
     let source = null;
 
     if (offensiveStats.includes(stat) || (isChooser && directStats.includes(stat))) {
-        multiplier = calculateTypeMultiplier(card.type, opponentCard.type);
+        multiplier = calculateTypeMultiplier(card.types, opponentCard.types);
         source = 'type';
     } else if (defensiveStatCounters[stat]) {
         multiplier = defenseBonuses[stat] ?? 1;

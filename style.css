@@ -405,6 +405,12 @@ img {
     line-height: 1.15;
 }
 
+.type-icons {
+    display: flex;
+    flex: none;
+    gap: 2px;
+}
+
 .pokemon-label img {
     width: 28px;
     flex: none;
@@ -1013,7 +1019,13 @@ img {
         overflow-wrap: anywhere;
     }
 
-    .pokemon-label img {
+    .type-icons {
+    display: flex;
+    flex: none;
+    gap: 2px;
+}
+
+.pokemon-label img {
         width: 24px;
     }
 
