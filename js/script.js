@@ -128,7 +128,7 @@ let yourStat = '';
 let opponentStat = '';
 let yourValue = 0;
 let opponentValue = 0;
-let typeMultiplier = 1;
+let defenseBonuses = {};
 let yourValueWithMultiplier = 0;
 let opponentValueWithMultiplier = 0;
 let yourTurn = true;
@@ -137,10 +137,17 @@ let evolutionMode = false;
 let gameTimeoutGeneration = 0;
 const pendingGameTimeouts = new Set();
 let roundPhase = 'idle';
+let opponentDifficulty = DEFAULT_OPPONENT_DIFFICULTY;
 
 const EVOLUTION_XP = 2;
 const OPPONENT_THINKING_DELAY = 600;
 const SAVED_GAME_KEY = 'pokemon-top-trumps:game:v1';
+const DIFFICULTY_KEY = 'pokemon-top-trumps:difficulty';
+const difficultyDescriptions = {
+    easy: 'Always plays its highest number.',
+    normal: 'Plays the stat that wins most often in this pack.',
+    hard: 'Also reads the type hint of your card, like you can.'
+};
 const evolutionMap = {
     Bulbasaur: 'Ivysaur', Charmander: 'Charmeleon', Squirtle: 'Wartortle',
     Ivysaur: 'Venusaur', Charmeleon: 'Charizard', Wartortle: 'Blastoise',
@@ -163,8 +170,18 @@ const evolutionMap = {
     Voltorb: 'Electrode', Exeggcute: 'Exeggutor', Cubone: 'Marowak',
     Koffing: 'Weezing', Rhyhorn: 'Rhydon', Horsea: 'Seadra', Goldeen: 'Seaking',
     Staryu: 'Starmie', Omanyte: 'Omastar', Kabuto: 'Kabutops',
-    Dratini: 'Dragonair', Dragonair: 'Dragonite'
+    Dratini: 'Dragonair', Dragonair: 'Dragonite',
+    Magikarp: 'Gyarados', Eevee: ['Vaporeon', 'Jolteon', 'Flareon']
 };
+
+function getEvolutions(name) {
+    return [].concat(evolutionMap[name] ?? []);
+}
+
+function canEvolveInto(fromName, toName) {
+    return fromName === toName ||
+        getEvolutions(fromName).some(next => canEvolveInto(next, toName));
+}
 
 function cancelPendingGameTimeouts() {
     gameTimeoutGeneration += 1;
@@ -186,13 +203,13 @@ const cardCatalog = new Map(allCards.map(card => [card.name, card]));
 const evolutionPack = firstStagePack.filter(card => evolutionMap[card.name]);
 
 function copyCardStats(target, source) {
-    ['name', 'type', 'hp', 'attack', 'defense', 'specialAttack', 'specialDefense', 'speed']
+    ['name', 'type', 'types', 'hp', 'attack', 'defense', 'specialAttack', 'specialDefense', 'speed']
         .forEach(property => target[property] = source[property]);
 }
 
 function createPlayableCard(card) {
     const playableCard = new PokemonCard(
-        card.name, card.type, card.hp, card.attack, card.defense,
+        card.name, card.types, card.hp, card.attack, card.defense,
         card.specialAttack, card.specialDefense, card.speed
     );
     playableCard.baseName = card.name;
@@ -221,10 +238,7 @@ function isValidSavedCard(card, inEvolutionMode) {
     if (!evolutionPack.some(base => base.name === card.baseName)) return false;
     if (card.xp > 0 && !evolutionMap[card.name]) return false;
 
-    for (let form = card.baseName; form; form = evolutionMap[form]) {
-        if (form === card.name) return true;
-    }
-    return false;
+    return canEvolveInto(card.baseName, card.name);
 }
 
 function isValidSavedGame(savedGame) {
@@ -241,6 +255,10 @@ function isValidSavedGame(savedGame) {
 
     if (savedGame.roundPhase !== undefined &&
         !['idle', 'revealing', 'resolved'].includes(savedGame.roundPhase)) {
+        return false;
+    }
+
+    if (savedGame.difficulty !== undefined && !opponentDifficulties.includes(savedGame.difficulty)) {
         return false;
     }
 
@@ -269,7 +287,8 @@ function saveGame() {
         evolutionMode,
         yourCard,
         opponentCard,
-        roundPhase
+        roundPhase,
+        difficulty: opponentDifficulty
     });
     SavedGameStore.write(localStorage, SAVED_GAME_KEY, savedGame);
 }
@@ -290,6 +309,8 @@ function resumeSavedGame() {
     opponentDeck = savedGame.opponentDeck.map(restoreCard);
     yourTurn = savedGame.yourTurn;
     evolutionMode = savedGame.evolutionMode;
+    // Games saved before difficulty levels existed keep the level now selected.
+    if (savedGame.difficulty) setOpponentDifficulty(savedGame.difficulty);
     roundResolving = false;
     roundPhase = 'idle';
 
@@ -299,10 +320,21 @@ function resumeSavedGame() {
     if (savedGame.yourCard != null && savedGame.opponentCard != null) {
         yourCard = restoreCard(savedGame.yourCard);
         opponentCard = restoreCard(savedGame.opponentCard);
+        updateDefenseBonuses();
         mountCurrentRound();
     } else {
+        updateDefenseBonuses();
         popCards();
     }
+}
+
+// Defense bonuses depend on the cards in the game. In Evolution Mode the cards
+// change stage during play, so the whole catalog is used instead.
+function updateDefenseBonuses() {
+    const cardsInPlay = evolutionMode
+        ? allCards
+        : [...yourDeck, ...opponentDeck, yourCard, opponentCard].filter(Boolean);
+    defenseBonuses = calculateDefenseBonuses(cardsInPlay);
 }
 
 // Game Initialization
@@ -323,7 +355,6 @@ function resetVariables() {
     opponentStat = '';
     yourValue = 0;
     opponentValue = 0;
-    typeMultiplier = 1;
     yourValueWithMultiplier = 0;
     opponentValueWithMultiplier = 0;
     yourTurn = true;
@@ -341,6 +372,7 @@ function mountDecks() {
     const deckLength = Math.floor(shuffledCards.length / 2);
     yourDeck = shuffledCards.slice(0, deckLength);
     opponentDeck = shuffledCards.slice(deckLength, deckLength * 2);
+    updateDefenseBonuses();
 
     saveGame();
     popCards();
@@ -491,28 +523,35 @@ function updateImgs() {
     }
 }
 
+function renderTypeIcons(container, card) {
+    container.replaceChildren(...card.types.map(type => {
+        const icon = document.createElement('img');
+        icon.src = `img/types/${type.toLowerCase()}.png`;
+        icon.alt = '';
+        return icon;
+    }));
+}
+
 function updateNameAndType() {
     let typeHint;
 
-    elements.yourType.src = `img/types/${yourCard.type}.png`.toLowerCase();
-    elements.yourType.alt = `${yourCard.type} Type`;
-    elements.opponentType.src = `img/types/${opponentCard.type}.png`.toLowerCase();
-    elements.opponentType.alt = `${opponentCard.type} Type`;
+    renderTypeIcons(elements.yourType, yourCard);
+    renderTypeIcons(elements.opponentType, opponentCard);
 
     if (yourTurn) {
-        typeHint = getHintByType(opponentCard.type).join(' or ');
+        typeHint = getTypeHint(opponentCard.types);
 
         elements.yourName.innerText = yourCard.name;
-        elements.yourTypeName.innerText = yourCard.type;
+        elements.yourTypeName.innerText = formatTypes(yourCard.types);
         elements.opponentName.innerText = '???';
         elements.opponentTypeName.innerText = typeHint;
     } else {
-        typeHint = getHintByType(yourCard.type).join(' or ');
+        typeHint = getTypeHint(yourCard.types);
 
         elements.yourName.innerText = '???';
         elements.yourTypeName.innerText = typeHint;
         elements.opponentName.innerText = opponentCard.name;
-        elements.opponentTypeName.innerText = opponentCard.type;
+        elements.opponentTypeName.innerText = formatTypes(opponentCard.types);
     }
 }
 
@@ -571,8 +610,13 @@ function opponentChooseStat() {
     if (yourTurn || roundResolving) return;
     roundResolving = true;
     roundPhase = 'revealing';
-    opponentStat = getHighestStat(opponentCard);
-    if (!stats.includes(opponentStat)) opponentStat = 'HP';
+    // Only your card's types are passed: the opponent sees the same hint you see.
+    opponentStat = chooseOpponentStat(opponentCard, {
+        difficulty: opponentDifficulty,
+        hiddenCardTypes: yourCard.types,
+        cardsInGame: [...yourDeck, ...opponentDeck, yourCard, opponentCard],
+        defenseBonuses
+    });
     yourStat = getOpponentStat(opponentStat);
     saveGame();
 
@@ -616,7 +660,7 @@ function revealCard(onRevealed) {
 function revealStats() {
     if (yourTurn) {
         elements.opponentOptions.innerHTML = '';
-        elements.opponentTypeName.innerText = opponentCard.type;
+        elements.opponentTypeName.innerText = formatTypes(opponentCard.types);
 
         stats.forEach(stat => {
             const opponentStat = createStatButton(stat, `opp-${stat}`, opponentCard, true, false);
@@ -624,7 +668,7 @@ function revealStats() {
         });
     } else {
         elements.yourOptions.innerHTML = '';
-        elements.yourTypeName.innerText = yourCard.type;
+        elements.yourTypeName.innerText = formatTypes(yourCard.types);
 
         stats.forEach(stat => {
             const yourStat = createStatButton(stat, `${stat}`, yourCard, true, false);
@@ -640,27 +684,21 @@ function highlightStats() {
 }
 
 function compareStats() {
-    yourValue = getStatValue(yourCard, yourStat);
-    opponentValue = getStatValue(opponentCard, opponentStat);
-    yourValueWithMultiplier = yourValue;
-    opponentValueWithMultiplier = opponentValue;
-    typeMultiplier = 1;
+    const yourBattle = calculateBattleValue(yourCard, yourStat, opponentCard, yourTurn, defenseBonuses);
+    const opponentBattle = calculateBattleValue(opponentCard, opponentStat, yourCard, !yourTurn, defenseBonuses);
+    yourValue = yourBattle.baseValue;
+    opponentValue = opponentBattle.baseValue;
+    yourValueWithMultiplier = yourBattle.value;
+    opponentValueWithMultiplier = opponentBattle.value;
 
-    if (['Attack', 'SpecialAttack'].includes(yourStat)) {
-        typeMultiplier = calculateTypeMultiplier(yourCard.type, opponentCard.type);
-        yourValueWithMultiplier = calculateStatMultiplier(yourCard, opponentCard, yourStat);
-        updateChosenStatValue(yourStat, yourValue, yourValueWithMultiplier);
-    } else if (['Attack', 'SpecialAttack'].includes(opponentStat)) {
-        typeMultiplier = calculateTypeMultiplier(opponentCard.type, yourCard.type);
-        opponentValueWithMultiplier = calculateStatMultiplier(opponentCard, yourCard, opponentStat);
-        updateChosenStatValue(`opp-${opponentStat}`, opponentValue, opponentValueWithMultiplier);
-    }
+    updateChosenStatValue(yourStat, yourValue, yourValueWithMultiplier);
+    updateChosenStatValue(`opp-${opponentStat}`, opponentValue, opponentValueWithMultiplier);
 
-    updateCompareStatsLog();
+    updateCompareStatsLog(yourBattle, opponentBattle);
     applyCardsAnimations();
 }
 
-function updateCompareStatsLog() {
+function updateCompareStatsLog(yourBattle, opponentBattle) {
     if (yourValueWithMultiplier > opponentValueWithMultiplier) {
         addLog('You won the round', 'win');
     } else if (yourValueWithMultiplier < opponentValueWithMultiplier) {
@@ -676,21 +714,27 @@ function updateCompareStatsLog() {
         const score = document.createElement('strong');
         label.textContent = owner;
         score.textContent = value;
-        side.append(label, score, stat.replace(/([a-z])([A-Z])/g, '$1 $2'));
+        side.append(label, score, formatStatLabel(stat));
         comparison.append(side);
     }
     addScore('You', yourStat, yourValueWithMultiplier);
     addScore('Opponent', opponentStat, opponentValueWithMultiplier);
 
-    // compare types
-    const yourAttackIsCompared = ['Attack', 'SpecialAttack'].includes(yourStat);
-    const attackCard = yourAttackIsCompared ? yourCard : opponentCard;
-    const defenseCard = yourAttackIsCompared ? opponentCard : yourCard;
-    const attackStat = yourAttackIsCompared ? yourStat : opponentStat;
-    if (typeMultiplier !== 1) {
-        const statLabel = attackStat.replace(/([a-z])([A-Z])/g, '$1 $2');
-        addLog(`${attackCard.type} vs. ${defenseCard.type} · ${statLabel} ×${typeMultiplier}`);
-    }
+    // explain every multiplier that changed a value
+    [
+        [yourBattle, yourCard, opponentCard, yourStat],
+        [opponentBattle, opponentCard, yourCard, opponentStat]
+    ].forEach(([battle, card, otherCard, stat]) => {
+        if (battle.source === 'type') {
+            addLog(`${formatTypes(card.types)} vs. ${formatTypes(otherCard.types)} · ${formatStatLabel(stat)} ×${battle.multiplier}`);
+        } else if (battle.source === 'defense') {
+            addLog(`Pack balance · ${formatStatLabel(stat)} ×${battle.multiplier}`);
+        }
+    });
+}
+
+function formatStatLabel(stat) {
+    return stat.replace(/([a-z])([A-Z])/g, '$1 $2');
 }
 
 function addCurrentCardsToWinner() {
@@ -731,8 +775,8 @@ function processEvolutionResult(winner, loser) {
 
     resetCardProgress(loser);
 
-    const evolvedName = evolutionMap[winner.name];
-    if (!evolvedName) return false;
+    const evolutions = getEvolutions(winner.name);
+    if (!evolutions.length) return false;
 
     winner.xp += 1;
     animateXpGain(winner);
@@ -742,6 +786,7 @@ function processEvolutionResult(winner, loser) {
         return false;
     }
 
+    const evolvedName = evolutions[Math.floor(Math.random() * evolutions.length)];
     const evolvedCard = cardCatalog.get(evolvedName);
     if (!evolvedCard) return false;
 
@@ -788,9 +833,8 @@ function refreshDisplayedCard(card, isYourCard) {
 
     getElement(isYourCard ? 'your-current-card' : 'opponent-current-card').dataset.type = card.type;
     nameElement.innerText = card.name;
-    typeElement.src = `img/types/${card.type}.png`.toLowerCase();
-    typeElement.alt = `${card.type} Type`;
-    typeNameElement.innerText = card.type;
+    renderTypeIcons(typeElement, card);
+    typeNameElement.innerText = formatTypes(card.types);
     imageElement.src = `img/pokemons/${card.name}.png`;
     optionsElement.innerHTML = '';
 
@@ -884,6 +928,34 @@ function selectPack(pack, useEvolutionMode = false) {
     currentPack = [...pack];
     startGame();
 }
+
+// Difficulty
+const difficultyInputs = document.querySelectorAll('input[name="difficulty"]');
+
+function setOpponentDifficulty(difficulty) {
+    if (!opponentDifficulties.includes(difficulty)) difficulty = DEFAULT_OPPONENT_DIFFICULTY;
+    opponentDifficulty = difficulty;
+    difficultyInputs.forEach(input => { input.checked = input.value === difficulty; });
+    getElement('difficulty-description').innerText = difficultyDescriptions[difficulty];
+}
+
+function readStoredDifficulty() {
+    try {
+        return localStorage.getItem(DIFFICULTY_KEY);
+    } catch {
+        return null;
+    }
+}
+
+difficultyInputs.forEach(input => input.addEventListener('change', () => {
+    setOpponentDifficulty(input.value);
+    try {
+        localStorage.setItem(DIFFICULTY_KEY, opponentDifficulty);
+    } catch {
+        // The choice still applies to this visit.
+    }
+}));
+setOpponentDifficulty(readStoredDifficulty());
 
 // Event Listeners
 getElement('first-stage-pack').addEventListener('click', () => selectPack(firstStagePack));

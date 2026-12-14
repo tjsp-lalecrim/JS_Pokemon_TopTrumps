@@ -159,3 +159,14 @@ test('writes and removes game state safely', () => {
     assert.equal(SavedGameStore.remove(storage, 'game'), true);
     assert.equal(storage.getItem('game'), null);
 });
+
+test('createSavedGame keeps the opponent difficulty', () => {
+    const savedGame = SavedGameStore.createSavedGame({
+        yourDeck: [createCard('Pikachu')],
+        opponentDeck: [createCard('Eevee')],
+        yourTurn: true,
+        evolutionMode: false,
+        difficulty: 'hard'
+    });
+    assert.equal(savedGame.difficulty, 'hard');
+});

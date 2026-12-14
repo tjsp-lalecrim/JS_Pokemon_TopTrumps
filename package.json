@@ -2,6 +2,7 @@
   "name": "pokemon-top-trumps",
   "private": true,
   "scripts": {
-    "test": "node --test tests/SavedGameStore.test.js"
+    "test": "node --test tests/SavedGameStore.test.js tests/Stat.test.js tests/OpponentAI.test.js",
+    "simulate": "node tools/simulate-balance.js"
   }
 }

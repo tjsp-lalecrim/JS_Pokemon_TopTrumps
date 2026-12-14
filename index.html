@@ -7,9 +7,10 @@
     <link rel="stylesheet" href="style.css?v=orientation-dialog-1">
     <script src="js/PokemonCard.js" defer></script>
     <script src="js/Type.js?v=viewport-1" defer></script>
-    <script src="js/Stat.js?v=attack-multiplier-1" defer></script>
+    <script src="js/Stat.js?v=stat-balance-1" defer></script>
+    <script src="js/OpponentAI.js?v=opponent-ai-1" defer></script>
     <script src="js/SavedGameStore.js" defer></script>
-    <script src="js/script.js?v=orientation-dialog-1" defer></script>
+    <script src="js/script.js?v=opponent-ai-1" defer></script>
     <title>Pokemon Top Trumps</title>
 </head>
 
@@ -42,7 +43,7 @@
                     <div id="your-current-card" class="card">
                         <span class="pokemon-label">
                             <span id="your-label"></span>
-                            <img id="your-type" src="" alt="" aria-hidden="true">
+                            <span id="your-type" class="type-icons" aria-hidden="true"></span>
                         </span>
                         <img id="your-img" src="" alt="" aria-hidden="true">
                         <div id="your-options" class="stat-options"></div>
@@ -56,7 +57,7 @@
                     <div id="opponent-current-card" class="card">
                         <span class="pokemon-label">
                             <span id="opponent-label"></span>
-                            <img id="opponent-type" src="" alt="" aria-hidden="true">
+                            <span id="opponent-type" class="type-icons" aria-hidden="true"></span>
                         </span>
                         <img id="opponent-img" src="" alt="" aria-hidden="true">
                         <div id="opponent-options" class="stat-options"></div>
@@ -81,6 +82,14 @@
             <button id="resume-game" class="primary-action resume-game" type="button" hidden>
                 Continue saved game
             </button>
+
+            <fieldset class="difficulty-picker">
+                <legend>Opponent</legend>
+                <label><input type="radio" name="difficulty" value="easy"><span>Easy</span></label>
+                <label><input type="radio" name="difficulty" value="normal" checked><span>Normal</span></label>
+                <label><input type="radio" name="difficulty" value="hard"><span>Hard</span></label>
+                <p id="difficulty-description" class="difficulty-description" aria-live="polite"></p>
+            </fieldset>
 
             <h2 class="menu-heading">Choose a pack</h2>
             <div class="packs">
@@ -111,10 +120,11 @@
                             <li>You choose first. Pick a stat from your top card.</li>
                             <li>HP and Speed compare directly with your opponent.</li>
                             <li>Attack and Special Attack battle against the opponent's defensive stats.</li>
-                            <li>Defense and Special Defense confront the opponent's offensive stats.</li>
-                            <li>Type multipliers apply only to Attack and Special Attack.</li>
+                            <li>Defense and Special Defense confront the opponent's offensive stats, with a pack balance multiplier so they win about as often as attacks.</li>
+                            <li>Type multipliers apply to Attack and Special Attack, and to HP or Speed when you choose them. Against a Pokémon with two types the multipliers stack; a Pokémon with two types attacks with its better one.</li>
                             <li>The higher value wins. The winner puts both cards at the bottom of their deck and chooses the next stat.</li>
                             <li>On a tie, each card goes back to the bottom of its owner's deck. The same player chooses again.</li>
+                            <li>The opponent only sees the type hint of your card, just like you see theirs. Pick its level before choosing a pack.</li>
                             <li>In Evolution Mode, every two wins evolve a card, including into a third stage. A loss resets its XP and form.</li>
                         </ol>
                     </div>
