@@ -1,8 +1,8 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { loadRules } = require('./helpers/loadRules');
+import test from 'node:test';
+import assert from 'node:assert/strict';
 
-const { PokemonCard, chooseOpponentStat, getTypeHintKey, scoreStats } = loadRules();
+import { PokemonCard } from '../js/PokemonCard.js';
+import { chooseOpponentStat, getTypeHintKey, scoreStats } from '../js/OpponentAI.js';
 
 function card(name, type, values = {}) {
     const v = { hp: 50, attack: 50, defense: 50, specialAttack: 50, specialDefense: 50, speed: 50, ...values };

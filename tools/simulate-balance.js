@@ -2,10 +2,9 @@
 // Balance report for the battle rules: how often each stat wins when chosen,
 // which cards almost never lose, and how long games last.
 // Usage: node tools/simulate-balance.js [games-per-matchup]
-const { loadRules } = require('../tests/helpers/loadRules');
-
-const rules = loadRules();
-const { stats, getOpponentStat, calculateBattleValue, calculateDefenseBonuses, chooseOpponentStat, opponentDifficulties, getTypeHintKey } = rules;
+import { firstStagePack, midStagePack, lastStagePack } from '../js/CardData.js';
+import { stats, getOpponentStat, calculateBattleValue, calculateDefenseBonuses } from '../js/Stat.js';
+import { chooseOpponentStat, opponentDifficulties, getTypeHintKey } from '../js/OpponentAI.js';
 const GAMES = Number(process.argv[2]) || 2000;
 const HAND_SIZE = 15; // same as js/script.js
 
@@ -108,7 +107,7 @@ function levelStrategy(difficulty, bonuses) {
     };
 }
 
-const packs = { First: rules.firstStagePack, Mid: rules.midStagePack, Last: rules.lastStagePack };
+const packs = { First: firstStagePack, Mid: midStagePack, Last: lastStagePack };
 for (const [name, pack] of Object.entries(packs)) {
     const bonuses = calculateDefenseBonuses(pack);
     console.log(`\n== ${name} Stage (${pack.length} cards) · defense bonus ${JSON.stringify(bonuses)}`);

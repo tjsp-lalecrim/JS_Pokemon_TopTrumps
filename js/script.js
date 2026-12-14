@@ -1,3 +1,10 @@
+import { PokemonCard } from './PokemonCard.js';
+import { firstStagePack, midStagePack, lastStagePack, allCards, evolutionMap, getEvolutions, canEvolveInto, cardCatalog, evolutionPack } from './CardData.js';
+import { typeChart, getTypeHint, formatTypes } from './Type.js';
+import { stats, getStatValue, calculateDefenseBonuses, calculateBattleValue, getOpponentStat } from './Stat.js';
+import { opponentDifficulties, DEFAULT_OPPONENT_DIFFICULTY, chooseOpponentStat } from './OpponentAI.js';
+import * as SavedGameStore from './SavedGameStore.js';
+
 // DOM Elements
 const getElement = (id) => document.getElementById(id);
 const getQuerySelector = (selector) => document.querySelector(selector);
@@ -946,6 +953,29 @@ portraitScreen.addEventListener('change', syncOrientationPrompt);
 
 updateResumeOption();
 syncOrientationPrompt();
+
+// Type chart in the "How to play" panel.
+const attackingTypePicker = document.getElementById('attacking-type');
+for (const type of Object.keys(typeChart)) {
+    attackingTypePicker.add(new Option(type, type));
+}
+
+function renderTypeMatchups() {
+    const chart = document.getElementById('type-chart');
+    chart.replaceChildren();
+    for (const [defender, multiplier] of Object.entries(typeChart[attackingTypePicker.value])) {
+        const entry = document.createElement('div');
+        const name = document.createElement('dt');
+        const value = document.createElement('dd');
+        name.textContent = defender;
+        value.textContent = multiplier + '×';
+        entry.append(name, value);
+        chart.append(entry);
+    }
+}
+
+attackingTypePicker.addEventListener('change', renderTypeMatchups);
+renderTypeMatchups();
 
 const shell = elements.appShell;
 const orientationPanel = elements.orientationPrompt.querySelector('.orientation-prompt-content');
