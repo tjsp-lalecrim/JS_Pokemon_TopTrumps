@@ -1,6 +1,8 @@
-const stats = ['HP', 'Attack', 'Defense', 'SpecialAttack', 'SpecialDefense', 'Speed'];
+import { calculateTypeMultiplier } from './Type.js';
 
-function getStatValue(card, stat) {
+export const stats = ['HP', 'Attack', 'Defense', 'SpecialAttack', 'SpecialDefense', 'Speed'];
+
+export function getStatValue(card, stat) {
     const statProperty = {
         'HP': 'hp',
         'Attack': 'attack',
@@ -18,19 +20,19 @@ function getStatValue(card, stat) {
     return null;
 }
 
-const offensiveStats = ['Attack', 'SpecialAttack'];
-const defensiveStatCounters = {
+export const offensiveStats = ['Attack', 'SpecialAttack'];
+export const defensiveStatCounters = {
     'Defense': 'Attack',
     'SpecialDefense': 'SpecialAttack'
 };
-const directStats = ['HP', 'Speed'];
+export const directStats = ['HP', 'Speed'];
 
 // Defense and Special Defense face the opponent's (type-boosted) attack stats.
 // In stronger packs the attack stats are usually higher than the defensive
 // ones, so picking a defensive stat would almost always lose. The bonus is the
 // multiplier, in steps of 0.05, that makes the defensive stat win about as often
 // as the attack stat it faces, over every pair of cards in play.
-function calculateDefenseBonuses(cards) {
+export function calculateDefenseBonuses(cards) {
     const bonuses = {};
     for (const [defensiveStat, offensiveStat] of Object.entries(defensiveStatCounters)) {
         const matchups = [];
@@ -65,7 +67,7 @@ function calculateDefenseBonuses(cards) {
 }
 
 // Rounding first keeps float noise (60 * 1.15 = 68.999…) from costing a point.
-function applyMultiplier(value, multiplier) {
+export function applyMultiplier(value, multiplier) {
     return Math.trunc(Math.round(value * multiplier * 100) / 100);
 }
 
@@ -73,7 +75,7 @@ function applyMultiplier(value, multiplier) {
 // - Attack and Special Attack always get the type multiplier.
 // - HP and Speed get the type multiplier only when the card's owner chose the stat.
 // - Defense and Special Defense get the pack's defense bonus.
-function calculateBattleValue(card, stat, opponentCard, isChooser, defenseBonuses = {}) {
+export function calculateBattleValue(card, stat, opponentCard, isChooser, defenseBonuses = {}) {
     const baseValue = getStatValue(card, stat);
     let multiplier = 1;
     let source = null;
@@ -95,7 +97,7 @@ function calculateBattleValue(card, stat, opponentCard, isChooser, defenseBonuse
 }
 
 
-function getOpponentStat(selectedStat) {
+export function getOpponentStat(selectedStat) {
     const opponentStat = {
         'HP': 'HP',
         'Attack': 'Defense',
@@ -109,7 +111,7 @@ function getOpponentStat(selectedStat) {
 }
 
 
-function getHighestStat(card) {
+export function getHighestStat(card) {
     const stats = {
         hp: 'HP',
         attack: 'Attack',

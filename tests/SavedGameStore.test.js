@@ -1,6 +1,6 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const SavedGameStore = require('../js/SavedGameStore.js');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as SavedGameStore from '../js/SavedGameStore.js';
 
 function createCard(name) {
     return {

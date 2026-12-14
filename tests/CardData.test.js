@@ -1,11 +1,11 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { loadRules } = require('./helpers/loadRules');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const repoRoot = path.join(__dirname, '..');
-const { firstStagePack, midStagePack, lastStagePack, allCards, evolutionMap, getEvolutions, typeChart, cardCatalog, evolutionPack } = loadRules();
+const repoRoot = path.join(import.meta.dirname, '..');
+import { firstStagePack, midStagePack, lastStagePack, allCards, evolutionMap, getEvolutions, cardCatalog, evolutionPack } from '../js/CardData.js';
+import { typeChart } from '../js/Type.js';
 const statProperties = ['hp', 'attack', 'defense', 'specialAttack', 'specialDefense', 'speed'];
 const names = new Set(allCards.map(card => card.name));
 

@@ -1,7 +1,9 @@
+import { PokemonCard } from './PokemonCard.js';
+
 // Card data: the three packs, the evolution chains and lookups derived from them.
 // Depends on PokemonCard.js.
 
-const firstStagePack = [
+export const firstStagePack = [
     new PokemonCard("Bulbasaur", ["Grass", "Poison"], 45, 49, 49, 65, 65, 45),
     new PokemonCard("Charmander", "Fire", 39, 52, 43, 60, 50, 65),
     new PokemonCard("Squirtle", "Water", 44, 48, 65, 50, 64, 43),
@@ -61,7 +63,7 @@ const firstStagePack = [
     new PokemonCard("Dratini", "Dragon", 41, 64, 45, 50, 50, 50),
 ];
 
-const midStagePack = [
+export const midStagePack = [
     new PokemonCard("Ivysaur", ["Grass", "Poison"], 60, 62, 63, 80, 80, 60),
     new PokemonCard("Charmeleon", "Fire", 58, 64, 58, 80, 65, 80),
     new PokemonCard("Wartortle", "Water", 59, 63, 80, 65, 80, 58),
@@ -128,7 +130,7 @@ const midStagePack = [
     new PokemonCard("Dragonair", "Dragon", 61, 84, 65, 70, 70, 70),
 ];
 
-const lastStagePack = [
+export const lastStagePack = [
     new PokemonCard("Venusaur", ["Grass", "Poison"], 80, 82, 83, 100, 100, 80),
     new PokemonCard("Charizard", ["Fire", "Flying"], 78, 84, 78, 109, 85, 100),
     new PokemonCard("Blastoise", "Water", 79, 83, 100, 85, 105, 78),
@@ -155,9 +157,9 @@ const lastStagePack = [
     new PokemonCard("Mew", "Psychic", 100, 100, 100, 100, 100, 100),
 ];
 
-const allCards = [...firstStagePack, ...midStagePack, ...lastStagePack];
+export const allCards = [...firstStagePack, ...midStagePack, ...lastStagePack];
 
-const evolutionMap = {
+export const evolutionMap = {
     Bulbasaur: 'Ivysaur', Charmander: 'Charmeleon', Squirtle: 'Wartortle',
     Ivysaur: 'Venusaur', Charmeleon: 'Charizard', Wartortle: 'Blastoise',
     Pidgey: 'Pidgeotto', Rattata: 'Raticate', Spearow: 'Fearow', Ekans: 'Arbok',
@@ -183,14 +185,14 @@ const evolutionMap = {
     Magikarp: 'Gyarados', Eevee: ['Vaporeon', 'Jolteon', 'Flareon']
 };
 
-function getEvolutions(name) {
+export function getEvolutions(name) {
     return [].concat(evolutionMap[name] ?? []);
 }
 
-function canEvolveInto(fromName, toName) {
+export function canEvolveInto(fromName, toName) {
     return fromName === toName ||
         getEvolutions(fromName).some(next => canEvolveInto(next, toName));
 }
 
-const cardCatalog = new Map(allCards.map(card => [card.name, card]));
-const evolutionPack = firstStagePack.filter(card => evolutionMap[card.name]);
+export const cardCatalog = new Map(allCards.map(card => [card.name, card]));
+export const evolutionPack = firstStagePack.filter(card => evolutionMap[card.name]);

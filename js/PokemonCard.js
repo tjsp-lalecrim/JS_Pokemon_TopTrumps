@@ -1,5 +1,5 @@
 
-class PokemonCard {
+export class PokemonCard {
     constructor(name, type, hp, attack, defense, specialAttack, specialDefense, speed) {
         this.name = name;
         // Dual-type cards take an array; the first type is the card's main type.
