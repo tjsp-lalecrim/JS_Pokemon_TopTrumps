@@ -137,10 +137,17 @@ let evolutionMode = false;
 let gameTimeoutGeneration = 0;
 const pendingGameTimeouts = new Set();
 let roundPhase = 'idle';
+let opponentDifficulty = DEFAULT_OPPONENT_DIFFICULTY;
 
 const EVOLUTION_XP = 2;
 const OPPONENT_THINKING_DELAY = 600;
 const SAVED_GAME_KEY = 'pokemon-top-trumps:game:v1';
+const DIFFICULTY_KEY = 'pokemon-top-trumps:difficulty';
+const difficultyDescriptions = {
+    easy: 'Always plays its highest number.',
+    normal: 'Plays the stat that wins most often in this pack.',
+    hard: 'Also reads the type hint of your card, like you can.'
+};
 const evolutionMap = {
     Bulbasaur: 'Ivysaur', Charmander: 'Charmeleon', Squirtle: 'Wartortle',
     Ivysaur: 'Venusaur', Charmeleon: 'Charizard', Wartortle: 'Blastoise',
@@ -251,6 +258,10 @@ function isValidSavedGame(savedGame) {
         return false;
     }
 
+    if (savedGame.difficulty !== undefined && !opponentDifficulties.includes(savedGame.difficulty)) {
+        return false;
+    }
+
     const hasYourCard = savedGame.yourCard != null;
     const hasOpponentCard = savedGame.opponentCard != null;
     if (hasYourCard !== hasOpponentCard) return false;
@@ -276,7 +287,8 @@ function saveGame() {
         evolutionMode,
         yourCard,
         opponentCard,
-        roundPhase
+        roundPhase,
+        difficulty: opponentDifficulty
     });
     SavedGameStore.write(localStorage, SAVED_GAME_KEY, savedGame);
 }
@@ -297,6 +309,8 @@ function resumeSavedGame() {
     opponentDeck = savedGame.opponentDeck.map(restoreCard);
     yourTurn = savedGame.yourTurn;
     evolutionMode = savedGame.evolutionMode;
+    // Games saved before difficulty levels existed keep the level now selected.
+    if (savedGame.difficulty) setOpponentDifficulty(savedGame.difficulty);
     roundResolving = false;
     roundPhase = 'idle';
 
@@ -596,8 +610,13 @@ function opponentChooseStat() {
     if (yourTurn || roundResolving) return;
     roundResolving = true;
     roundPhase = 'revealing';
-    opponentStat = getHighestStat(opponentCard);
-    if (!stats.includes(opponentStat)) opponentStat = 'HP';
+    // Only your card's types are passed: the opponent sees the same hint you see.
+    opponentStat = chooseOpponentStat(opponentCard, {
+        difficulty: opponentDifficulty,
+        hiddenCardTypes: yourCard.types,
+        cardsInGame: [...yourDeck, ...opponentDeck, yourCard, opponentCard],
+        defenseBonuses
+    });
     yourStat = getOpponentStat(opponentStat);
     saveGame();
 
@@ -909,6 +928,34 @@ function selectPack(pack, useEvolutionMode = false) {
     currentPack = [...pack];
     startGame();
 }
+
+// Difficulty
+const difficultyInputs = document.querySelectorAll('input[name="difficulty"]');
+
+function setOpponentDifficulty(difficulty) {
+    if (!opponentDifficulties.includes(difficulty)) difficulty = DEFAULT_OPPONENT_DIFFICULTY;
+    opponentDifficulty = difficulty;
+    difficultyInputs.forEach(input => { input.checked = input.value === difficulty; });
+    getElement('difficulty-description').innerText = difficultyDescriptions[difficulty];
+}
+
+function readStoredDifficulty() {
+    try {
+        return localStorage.getItem(DIFFICULTY_KEY);
+    } catch {
+        return null;
+    }
+}
+
+difficultyInputs.forEach(input => input.addEventListener('change', () => {
+    setOpponentDifficulty(input.value);
+    try {
+        localStorage.setItem(DIFFICULTY_KEY, opponentDifficulty);
+    } catch {
+        // The choice still applies to this visit.
+    }
+}));
+setOpponentDifficulty(readStoredDifficulty());
 
 // Event Listeners
 getElement('first-stage-pack').addEventListener('click', () => selectPack(firstStagePack));

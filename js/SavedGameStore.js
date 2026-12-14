@@ -24,7 +24,8 @@
             evolutionMode: state.evolutionMode,
             yourCard: serializeCard(state.yourCard),
             opponentCard: serializeCard(state.opponentCard),
-            roundPhase: state.roundPhase || 'idle'
+            roundPhase: state.roundPhase || 'idle',
+            difficulty: state.difficulty
         };
     }
 
