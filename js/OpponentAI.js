@@ -22,7 +22,7 @@ function getTypeHintKey(types) {
 // current card, that show the same type hint. Falls back to every card in the
 // game when nothing matches (e.g. a card from outside the list).
 function getPossibleOpponentCards(card, hiddenCardHint, cardsInGame) {
-    const others = cardsInGame.filter(other => other !== card);
+    const others = cardsInGame.filter(other => other.name !== card.name);
     if (hiddenCardHint == null) return others;
     const matching = others.filter(other => getTypeHintKey(other.types) === hiddenCardHint);
     return matching.length ? matching : others;

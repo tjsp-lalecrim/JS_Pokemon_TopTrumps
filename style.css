@@ -557,7 +557,7 @@ img {
     --outcome-bg: #492d34;
 }
 
-.round-result-draw {
+.round-result-draw, .menu-message[data-outcome="draw"] {
     --outcome-ink: #ffe3a3;
     --outcome-bg: #41392c;
 }
