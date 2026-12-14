@@ -140,6 +140,8 @@ let roundPhase = 'idle';
 let opponentDifficulty = DEFAULT_OPPONENT_DIFFICULTY;
 
 const EVOLUTION_XP = 2;
+// Cards dealt to each player, so a game fits a short session on a phone.
+const HAND_SIZE = 15;
 const OPPONENT_THINKING_DELAY = 600;
 const SAVED_GAME_KEY = 'pokemon-top-trumps:game:v1';
 const DIFFICULTY_KEY = 'pokemon-top-trumps:difficulty';
@@ -242,7 +244,8 @@ function isValidSavedCard(card, inEvolutionMode) {
 }
 
 function isValidSavedGame(savedGame) {
-    const isValidDeck = deck => Array.isArray(deck) && deck.length > 0 &&
+    // A deck may be empty while its owner's last card is on the table.
+    const isValidDeck = deck => Array.isArray(deck) &&
         deck.every(card => isValidSavedCard(card, savedGame.evolutionMode));
 
     if (!(savedGame?.version === 1 &&
@@ -265,7 +268,7 @@ function isValidSavedGame(savedGame) {
     const hasYourCard = savedGame.yourCard != null;
     const hasOpponentCard = savedGame.opponentCard != null;
     if (hasYourCard !== hasOpponentCard) return false;
-    if (!hasYourCard) return true;
+    if (!hasYourCard) return savedGame.yourDeck.length > 0 && savedGame.opponentDeck.length > 0;
 
     return isValidSavedCard(savedGame.yourCard, savedGame.evolutionMode) &&
         isValidSavedCard(savedGame.opponentCard, savedGame.evolutionMode);
@@ -309,6 +312,8 @@ function resumeSavedGame() {
     opponentDeck = savedGame.opponentDeck.map(restoreCard);
     yourTurn = savedGame.yourTurn;
     evolutionMode = savedGame.evolutionMode;
+    yourCard = null;
+    opponentCard = null;
     // Games saved before difficulty levels existed keep the level now selected.
     if (savedGame.difficulty) setOpponentDifficulty(savedGame.difficulty);
     roundResolving = false;
@@ -320,21 +325,41 @@ function resumeSavedGame() {
     if (savedGame.yourCard != null && savedGame.opponentCard != null) {
         yourCard = restoreCard(savedGame.yourCard);
         opponentCard = restoreCard(savedGame.opponentCard);
-        updateDefenseBonuses();
+    }
+    currentPack = evolutionMode ? [...evolutionPack] : findCurrentPack();
+    updateDefenseBonuses();
+
+    if (yourCard && opponentCard) {
         mountCurrentRound();
     } else {
-        updateDefenseBonuses();
         popCards();
     }
 }
 
-// Defense bonuses depend on the cards in the game. In Evolution Mode the cards
+// Cards still held by either player. Lost cards leave the game.
+function getRemainingCards() {
+    return [...yourDeck, ...opponentDeck, yourCard, opponentCard].filter(Boolean);
+}
+
+// The pack being played. A saved game does not store it, but every Pokémon
+// belongs to a single pack, so any remaining card tells which one it is.
+function findCurrentPack() {
+    const card = getRemainingCards()[0];
+    return [firstStagePack, midStagePack, lastStagePack]
+        .find(pack => card && pack.some(packCard => packCard.name === card.baseName)) ?? [];
+}
+
+// Cards the opponent may expect to face. Cards keep their pack balance and the
+// AI keeps its knowledge for the whole game, even as cards are knocked out.
+// In Evolution Mode cards change stage during play, so what remains is used.
+function getCardsInGame() {
+    return evolutionMode ? getRemainingCards() : currentPack;
+}
+
+// Defense bonuses depend on the cards in the pack. In Evolution Mode the cards
 // change stage during play, so the whole catalog is used instead.
 function updateDefenseBonuses() {
-    const cardsInPlay = evolutionMode
-        ? allCards
-        : [...yourDeck, ...opponentDeck, yourCard, opponentCard].filter(Boolean);
-    defenseBonuses = calculateDefenseBonuses(cardsInPlay);
+    defenseBonuses = calculateDefenseBonuses(evolutionMode ? allCards : currentPack);
 }
 
 // Game Initialization
@@ -369,7 +394,7 @@ function mountDecks() {
         [shuffledCards[i], shuffledCards[j]] = [shuffledCards[j], shuffledCards[i]];
     }
 
-    const deckLength = Math.floor(shuffledCards.length / 2);
+    const deckLength = Math.min(HAND_SIZE, Math.floor(shuffledCards.length / 2));
     yourDeck = shuffledCards.slice(0, deckLength);
     opponentDeck = shuffledCards.slice(deckLength, deckLength * 2);
     updateDefenseBonuses();
@@ -614,7 +639,7 @@ function opponentChooseStat() {
     opponentStat = chooseOpponentStat(opponentCard, {
         difficulty: opponentDifficulty,
         hiddenCardTypes: yourCard.types,
-        cardsInGame: [...yourDeck, ...opponentDeck, yourCard, opponentCard],
+        cardsInGame: getCardsInGame(),
         defenseBonuses
     });
     yourStat = getOpponentStat(opponentStat);
@@ -740,17 +765,21 @@ function formatStatLabel(stat) {
 function addCurrentCardsToWinner() {
     let evolutionAnimating = false;
 
+    // Knockout: the losing card leaves the game and the winning card goes back
+    // to the bottom of its owner's deck. On a tie both cards leave, so the
+    // game always ends within one round per card.
     if (yourValueWithMultiplier > opponentValueWithMultiplier) {
-        evolutionAnimating = processEvolutionResult(yourCard, opponentCard);
-        yourDeck.unshift(yourCard, opponentCard);
+        addLog(`${opponentCard.name} was knocked out.`);
+        evolutionAnimating = processEvolutionResult(yourCard);
+        yourDeck.unshift(yourCard);
         yourTurn = true;
     } else if (yourValueWithMultiplier < opponentValueWithMultiplier) {
-        evolutionAnimating = processEvolutionResult(opponentCard, yourCard);
-        opponentDeck.unshift(yourCard, opponentCard);
+        addLog(`${yourCard.name} was knocked out.`);
+        evolutionAnimating = processEvolutionResult(opponentCard);
+        opponentDeck.unshift(opponentCard);
         yourTurn = false;
     } else {
-        yourDeck.unshift(yourCard);
-        opponentDeck.unshift(opponentCard);
+        addLog('Both cards were knocked out.');
     }
 
     updateDecksLength();
@@ -770,10 +799,8 @@ function addCurrentCardsToWinner() {
     }
 }
 
-function processEvolutionResult(winner, loser) {
+function processEvolutionResult(winner) {
     if (!evolutionMode) return false;
-
-    resetCardProgress(loser);
 
     const evolutions = getEvolutions(winner.name);
     if (!evolutions.length) return false;
@@ -845,28 +872,6 @@ function refreshDisplayedCard(card, isYourCard) {
     updateXpDisplay();
 }
 
-function resetCardProgress(card) {
-    const hadProgress = card.xp > 0 || card.hasEvolved;
-    const previousName = card.name;
-    const baseCard = cardCatalog.get(card.baseName);
-
-    if (baseCard) copyCardStats(card, baseCard);
-    card.xp = 0;
-    card.hasEvolved = false;
-
-    if (hadProgress) {
-        if (previousName !== card.name) {
-            refreshDisplayedCard(card, card === yourCard);
-        } else {
-            updateXpDisplay();
-        }
-        const message = previousName === card.name
-            ? `${card.name} lost its XP.`
-            : `${previousName} returned to ${card.name}.`;
-        addLog(message);
-    }
-}
-
 function updateChosenStatValue(chosenStat, oldValue, newValue) {
     if (oldValue === newValue) return;
 
@@ -908,9 +913,13 @@ function handleGameOver() {
     showElement('menu');
     const resultMessage = getElement('result-message');
 
-    const won = yourDeck.length > 0;
-    resultMessage.dataset.outcome = won ? 'win' : 'loss';
-    resultMessage.innerText = won ? 'You won the game!' : 'Opponent won the game';
+    const outcome = yourDeck.length > 0 ? 'win' : opponentDeck.length > 0 ? 'loss' : 'draw';
+    resultMessage.dataset.outcome = outcome;
+    resultMessage.innerText = {
+        win: 'You won the game!',
+        loss: 'Opponent won the game',
+        draw: 'The game is a draw'
+    }[outcome];
 }
 
 // Display Handling

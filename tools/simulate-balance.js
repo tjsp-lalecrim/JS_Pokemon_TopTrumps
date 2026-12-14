@@ -7,7 +7,7 @@ const { loadRules } = require('../tests/helpers/loadRules');
 const rules = loadRules();
 const { stats, getOpponentStat, calculateBattleValue, calculateDefenseBonuses, chooseOpponentStat, opponentDifficulties, getTypeHintKey } = rules;
 const GAMES = Number(process.argv[2]) || 2000;
-const ROUND_CAP = 5000;
+const HAND_SIZE = 15; // same as js/script.js
 
 // 1 when the chooser wins, -1 when they lose, 0 on a tie.
 function resolveRound(chooser, stat, other, bonuses) {
@@ -57,36 +57,37 @@ function playGame(pack, bonuses, yourStrategy, opponentStrategy) {
         const j = Math.floor(Math.random() * (i + 1));
         [deck[i], deck[j]] = [deck[j], deck[i]];
     }
-    const half = Math.floor(deck.length / 2);
+    const half = Math.min(HAND_SIZE, Math.floor(deck.length / 2));
     const you = deck.slice(0, half), opponent = deck.slice(half, half * 2);
-    const cardsInGame = [...you, ...opponent];
+    const cardsInGame = pack; // as in the game, the AI considers the whole pack
     let yourTurn = true, rounds = 0;
+    // Knockout rules: the losing card leaves the game, the winner keeps theirs;
+    // on a tie both cards leave.
     while (you.length && opponent.length) {
-        if (++rounds > ROUND_CAP) return { winner: 0, rounds };
+        rounds++;
         const a = you.pop(), b = opponent.pop();
         const outcome = yourTurn
             ? resolveRound(a, yourStrategy(a, b.types, cardsInGame), b, bonuses)
             : -resolveRound(b, opponentStrategy(b, a.types, cardsInGame), a, bonuses);
-        if (outcome > 0) { you.unshift(a, b); yourTurn = true; }
-        else if (outcome < 0) { opponent.unshift(a, b); yourTurn = false; }
-        else { you.unshift(a); opponent.unshift(b); }
+        if (outcome > 0) { you.unshift(a); yourTurn = true; }
+        else if (outcome < 0) { opponent.unshift(b); yourTurn = false; }
     }
-    return { winner: you.length ? 1 : -1, rounds };
+    return { winner: Math.sign(you.length - opponent.length), rounds };
 }
 
 function matchup(pack, bonuses, yourStrategy, opponentStrategy) {
-    let wins = 0, unfinished = 0;
+    let wins = 0, draws = 0;
     const rounds = [];
     for (let i = 0; i < GAMES; i++) {
         const game = playGame(pack, bonuses, yourStrategy, opponentStrategy);
         if (game.winner > 0) wins++;
-        if (game.winner === 0) unfinished++;
-        else rounds.push(game.rounds);
+        if (game.winner === 0) draws++;
+        rounds.push(game.rounds);
     }
     rounds.sort((a, b) => a - b);
     return {
         win: Math.round(1000 * wins / GAMES) / 10,
-        unfinished,
+        draws: Math.round(1000 * draws / GAMES) / 10,
         medianRounds: rounds[rounds.length >> 1],
         p90Rounds: rounds[Math.floor(rounds.length * 0.9)]
     };
@@ -119,7 +120,7 @@ for (const [name, pack] of Object.entries(packs)) {
     for (const player of opponentDifficulties) {
         const row = opponentDifficulties.map(level => {
             const result = matchup(pack, bonuses, levelStrategy(player, bonuses), levelStrategy(level, bonuses));
-            return `${level} ${result.win} (median ${result.medianRounds} rounds)`;
+            return `${level} ${result.win} (draws ${result.draws}%, median ${result.medianRounds} rounds, p90 ${result.p90Rounds})`;
         });
         console.log(`  ${player.padEnd(6)} → ${row.join(' · ')}`);
     }
